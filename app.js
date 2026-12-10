@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "35";
+const APP_VERSION = "36";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -880,10 +880,10 @@ function missionRow(m, queued) {
   return `<li class="mrow" style="--k:var(--${k})">
     ${queued ? `<span class="mdot"></span>` : `<button class="mcheck" data-mission="${esc(m.key)}" aria-label="Mark done"></button>`}
     <details class="mbody"><summary><span class="mtxt">${esc(missionText(m))}</span>
-      <span class="mmeta">${m.when ? `<b>${esc(m.when)}</b> · ` : ""}${esc(t ? t.t : "")}</span></summary>
+      <span class="mmeta">${esc(t ? t.t : "")}</span></summary>
       <div class="mmore">
+        ${t && IX.when && IX.when[t.id] ? `<p class="mbest">Best moment: ${esc(IX.when[t.id].u)}</p>` : ""}
         ${t ? `<ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-        ${queued ? "" : `<div class="mwhenpick"><span>When</span>${MOMENTS.map(x => `<button class="${m.when === x ? "on" : ""}" data-setwhen="${esc(m.key)}" data-w="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}
         <div class="mact">${queued ? `<button data-mnext="${esc(m.key)}">Do next</button><button data-mremove="${esc(m.key)}">Remove</button>` : `<button data-mlater="${esc(m.key)}">Later</button><button data-mremove="${esc(m.key)}">Remove</button>`}</div>
       </div></details></li>`;
 }
@@ -1451,14 +1451,10 @@ function gradeStep() {
 }
 function missionStep() {
   const t = T(sess.item.id), w = IX.when && IX.when[t.id], full = missionQueue().length >= MISSION_MAX;
-  const pick = sess.mWhen || "";
   return `<div class="eyebrow">Use it for real this week</div><h2>${esc(missionText({ text: t.m }))}</h2>
-    ${w ? `<p class="small muted">Best moment: ${esc(w.u)}</p>` : ""}
-    <div class="panel"><span class="eyebrow">When will you try it?</span>
-      <div class="chips mpick" style="flex-wrap:wrap">${MOMENTS.map(x => `<button class="chip ${pick === x ? "sel" : ""}" data-mwhen="${esc(x)}">${esc(x)}</button>`).join("")}</div>
-      <input id="mWhenOther" placeholder="Or name it, e.g. Thursday's partner call" value="${MOMENTS.includes(pick) ? "" : esc(pick)}">
-      <p class="small muted">Picking the exact moment makes you far more likely to follow through.${full ? ` Your ${MISSION_MAX} active slots are full, so this one joins your queue and moves up as you finish the others.` : ""}</p></div>
-    <div class="btnrow"><button class="btn ghost" data-mskip>Skip</button><button class="btn k" data-maccept ${pick ? "" : "disabled"}>Plan it</button></div>`;
+    ${w ? `<p class="muted">Best moment: ${esc(w.u)}</p>` : ""}
+    <p class="small muted">${full ? `Your ${MISSION_MAX} missions are full, so this one joins the queue and moves up as you finish the others.` : "It goes on your Today screen. Tick it off once you've done it."}</p>
+    <div class="btnrow"><button class="btn ghost" data-mskip>Skip</button><button class="btn k" data-maccept>Add mission</button></div>`;
 }
 function doneStep() {
   const nx = nextItem();
@@ -1713,10 +1709,9 @@ function bindSession() {
   $$("[data-mwhen]").forEach(b => b.onclick = () => { sess.mWhen = b.dataset.mwhen; save(); render(); });
   const mo = $("#mWhenOther"); if (mo) mo.oninput = () => { sess.mWhen = mo.value.trim(); $$("[data-mwhen]").forEach(b => b.classList.remove("sel")); const ma = $("[data-maccept]"); if (ma) ma.disabled = !sess.mWhen; };
   const ma = $("[data-maccept]"); if (ma) ma.onclick = () => {
-    const t = T(sess.item.id); if (!sess.mWhen) return;
-    const same = S.missions.find(m => m.id === t.id && !m.done && !m.exp);
-    if (same) { same.when = sess.mWhen; touch(same); }
-    else S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, when: sess.mWhen, date: today(), done: false, q: Date.now(), mt: Date.now() });
+    const t = T(sess.item.id);
+    if (!S.missions.some(m => m.id === t.id && !m.done && !m.exp))
+      S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, date: today(), done: false, q: Date.now(), mt: Date.now() });
     if (S.missions.length > 500) S.missions = S.missions.slice(-500);
     advance();
   };

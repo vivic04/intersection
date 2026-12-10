@@ -402,3 +402,4 @@ button.wchip{cursor:pointer}
 .mqueue summary::after{content:" ›"}
 .mqueue[open] summary::after{content:" ⌄"}
 .mlist.q .mtxt{color:var(--muted)}
+.mbest{margin:0;font-size:.8rem;color:var(--ink)}
