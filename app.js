@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "33";
+const APP_VERSION = "34";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -192,7 +192,7 @@ function mergeStates(L, R) {
   for (const f of ["mem", "reviews"]) { M[f] = M[f] || {}; for (const [k, v] of Object.entries(R[f] || {})) M[f][k] = better(M[f][k], v); }
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
-  for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (m.exp && !a.exp && !a.done)) ms.set(m.key, m); }
+  for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (!a.done && !m.done && (m.mt || 0) > (a.mt || 0))) ms.set(m.key, m); }
   M.missions = [...ms.values()].sort((a, b) => (a.key > b.key ? 1 : -1)).slice(-500);
   const hk = h => h.u || [h.d, h.type, h.id, h.xp, h.score, h.kind, h.at || ""].join("|");
   M.removed = [...new Set([...(M.removed || []), ...(R.removed || [])])];
@@ -832,7 +832,7 @@ function todayView() {
   const item = resume ? resume.item : nextItem();
   const sks = itemSkills(item);
   const dueN = Object.values(S.reviews).filter(r => r.due <= today()).length;
-  const open = openMissions().reverse();
+  const open = openMissions(), waiting = waitingMissions();
   const doneN = S.missions.filter(m => m.done).length;
   const minK = ORDER.reduce((m, k) => S.xp[k] < S.xp[m] ? k : m, "q");
   const dayN = Math.min(S.pos + 1, QUEUE.length);
@@ -867,14 +867,18 @@ function todayView() {
       return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
   </section>
   <section class="panel missionspanel">
-    <div class="row2"><h3>This week's missions</h3><span class="small muted">${open.length}/${MISSION_MAX} · +15 xp each</span></div>
+    <div class="row2"><h3>This week's missions</h3><span class="small muted">+15 xp each</span></div>
     ${open.length ? open.map(m => { const t = T(m.id); const k = t ? t.sk : "q";
       return `<div class="mission2" style="--k:var(--${k})">
-        <div class="mwhen"><span>${esc(m.when || "This week")}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></div>
+        <div class="mwhen"><span>${esc(m.when || "Pick a moment")}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></div>
         <p class="txt">${esc(missionText(m))}</p>
+        ${m.when ? "" : `<div class="chips mpick mini"><span class="small muted">When will you try it?</span>${MOMENTS.map(x => `<button class="chip" data-setwhen="${esc(m.key)}" data-w="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}
         ${t ? `<details class="mhow"><summary>How to do it</summary><ol class="list small">${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
-        <div class="mbtns"><button class="btn k sm" data-mission="${esc(m.key)}">✓ Did it</button><button class="link small" data-mdrop="${esc(m.key)}">Didn't get the chance</button></div></div>`; }).join("")
+        <div class="mbtns"><button class="btn k sm" data-mission="${esc(m.key)}">✓ Did it</button><button class="link small" data-mlater="${esc(m.key)}">Later</button></div></div>`; }).join("")
       : `<p class="small muted">${doneN ? "All clear. Your next Learn play will offer a new one, and you choose when to use it." : "Finish a Learn play to get a mission, then pick the real moment this week you'll use it."}</p>`}
+    ${waiting.length ? `<details class="mqueue"><summary>Up next · ${waiting.length} waiting</summary><p class="small muted">They move up as you finish the ones above. Nothing expires.</p>
+      ${waiting.map(m => { const t = T(m.id), k = t ? t.sk : "q"; return `<div class="qrow" style="--k:var(--${k})"><span><span class="txt">${esc(missionText(m))}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></span>
+        <span class="qbtns"><button class="link small" data-mnext="${esc(m.key)}">Do next</button><button class="link small muted" data-mremove="${esc(m.key)}">Remove</button></span></div>`; }).join("")}</details>` : ""}
     ${doneN ? `<button class="link small" data-gomissions style="align-self:flex-start">Mission log · ${doneN} done →</button>` : ""}
   </section>`;
 }
@@ -1441,14 +1445,14 @@ function gradeStep() {
   return html;
 }
 function missionStep() {
-  const t = T(sess.item.id), w = IX.when && IX.when[t.id], full = openMissions().length >= MISSION_MAX;
+  const t = T(sess.item.id), w = IX.when && IX.when[t.id], full = missionQueue().length >= MISSION_MAX;
   const pick = sess.mWhen || "";
   return `<div class="eyebrow">Use it for real this week</div><h2>${esc(missionText({ text: t.m }))}</h2>
     ${w ? `<p class="small muted">Best moment: ${esc(w.u)}</p>` : ""}
     <div class="panel"><span class="eyebrow">When will you try it?</span>
       <div class="chips mpick" style="flex-wrap:wrap">${MOMENTS.map(x => `<button class="chip ${pick === x ? "sel" : ""}" data-mwhen="${esc(x)}">${esc(x)}</button>`).join("")}</div>
       <input id="mWhenOther" placeholder="Or name it, e.g. Thursday's partner call" value="${MOMENTS.includes(pick) ? "" : esc(pick)}">
-      <p class="small muted">Picking the exact moment makes you far more likely to follow through.${full ? ` You have ${MISSION_MAX} open, so your oldest one will retire to make room.` : ""}</p></div>
+      <p class="small muted">Picking the exact moment makes you far more likely to follow through.${full ? ` Your ${MISSION_MAX} active slots are full, so this one joins your queue and moves up as you finish the others.` : ""}</p></div>
     <div class="btnrow"><button class="btn ghost" data-mskip>Skip</button><button class="btn k" data-maccept ${pick ? "" : "disabled"}>Plan it</button></div>`;
 }
 function doneStep() {
@@ -1484,7 +1488,10 @@ function bind() {
     $$("[data-newtopic]").forEach(b => b.onclick = () => { const i = pathPick(); if (i >= 0) startSession(b.dataset.newtopic, QUEUE[i]); });
     $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; view = "library"; render(); scrollTo(0, 0); });
     $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mission2")));
-    $$("[data-mdrop]").forEach(b => b.onclick = () => dropMission(b.dataset.mdrop, b.closest(".mission2")));
+    $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mission2")));
+    $$("[data-mnext]").forEach(b => b.onclick = () => nextMission(b.dataset.mnext));
+    $$("[data-mremove]").forEach(b => b.onclick = () => removeMission(b.dataset.mremove));
+    $$("[data-setwhen]").forEach(b => b.onclick = () => setWhen(b.dataset.setwhen, b.dataset.w));
     const gm = $("[data-gomissions]"); if (gm) gm.onclick = () => { view = "progress"; render(); setTimeout(() => { const el = $("#missionlog"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 50); };
   }
   if (view === "progress") {
@@ -1702,9 +1709,9 @@ function bindSession() {
   const mo = $("#mWhenOther"); if (mo) mo.oninput = () => { sess.mWhen = mo.value.trim(); $$("[data-mwhen]").forEach(b => b.classList.remove("sel")); const ma = $("[data-maccept]"); if (ma) ma.disabled = !sess.mWhen; };
   const ma = $("[data-maccept]"); if (ma) ma.onclick = () => {
     const t = T(sess.item.id); if (!sess.mWhen) return;
-    S.missions.forEach(m => { if (m.id === t.id && !m.done && !m.exp) { m.exp = true; m.expDate = today(); } });
-    S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, when: sess.mWhen, date: today(), done: false });
-    retireMissions();
+    const same = S.missions.find(m => m.id === t.id && !m.done && !m.exp);
+    if (same) { same.when = sess.mWhen; touch(same); }
+    else S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, when: sess.mWhen, date: today(), done: false, q: Date.now(), mt: Date.now() });
     if (S.missions.length > 500) S.missions = S.missions.slice(-500);
     advance();
   };
@@ -1731,30 +1738,41 @@ function removePlay(key) {
 }
 
 /* ============ Missions ============ */
-// v33: missions are planned for a real moment in your week, at most 3 are open at once, and anything
-// older than a week retires quietly (no penalty). Retired ones aren't shown; the technique keeps its revisits.
-const MISSION_MAX = 3, MISSION_DAYS = 7;
+// v34: nothing retires. Up to 3 missions are active; the rest wait in a queue and move up as you finish
+// active ones. "Later" sends one to the back of the queue; only "Remove" takes one away for good.
+// Queue order is m.q (when it joined the queue). m.mt is the last change, so syncs keep the newest state.
+const MISSION_MAX = 3;
 const MOMENTS = ["My next 1:1", "A team meeting", "An email or message", "A call or partner meeting", "Outside work"];
 const missionText = m => (m.text || "").replace(/\s+today\b(?!['’])/gi, "");
-const openMissions = () => S.missions.filter(m => !m.done && !m.exp);
-function retireMissions() {
-  let changed = false;
-  for (const m of openMissions()) if (m.date && dayGap(m.date, today()) >= MISSION_DAYS) { m.exp = true; m.expDate = today(); changed = true; }
-  const open = openMissions().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (a.key > b.key ? -1 : 1));
-  for (const m of open.slice(MISSION_MAX)) { m.exp = true; m.expDate = today(); changed = true; }
-  return changed;
-}
-function dropMission(key, el) {
+const missionQueue = () => S.missions.filter(m => !m.done && !m.exp).sort((a, b) => (a.q || 0) - (b.q || 0) || (a.key > b.key ? 1 : -1));
+const openMissions = () => missionQueue().slice(0, MISSION_MAX);
+const waitingMissions = () => missionQueue().slice(MISSION_MAX);
+const touch = m => { m.mt = Date.now(); };
+(function restoreMissions() {
+  // v33 retired missions automatically. Bring them all back into the queue, oldest first.
+  if (S.fix34) return;
+  const base = Date.now();
+  S.missions.filter(m => !m.done).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.key > b.key ? 1 : -1))
+    .forEach((m, i) => { m.exp = false; delete m.expDate; m.q = base + i; touch(m); });
+  S.fix34 = true; save();
+})();
+function laterMission(key, el) {
   const m = S.missions.find(x => x.key === key); if (!m || m.done) return;
-  m.exp = true; m.expDate = today(); save(); syncSoon();
+  const prev = m.q; m.q = Date.now(); touch(m); save(); syncSoon();
   if (el) { el.classList.add("leaving"); setTimeout(render, 380); } else render();
-  undoToast("Mission dropped, no harm done", () => { m.exp = false; m.expDate = null; save(); syncSoon(); render(); });
+  undoToast(waitingMissions().length ? "Moved to the back of your queue" : "Saved for later", () => { m.q = prev; touch(m); save(); syncSoon(); render(); });
 }
-if (retireMissions()) save(); // tidy the backlog on load
+function nextMission(key) { const m = S.missions.find(x => x.key === key); if (!m) return; m.q = Math.min(...missionQueue().map(x => x.q || 0)) - 1; touch(m); save(); syncSoon(); render(); toast("Moved into this week's missions"); }
+function removeMission(key) {
+  const m = S.missions.find(x => x.key === key); if (!m || m.done) return;
+  m.exp = true; touch(m); save(); syncSoon(); render();
+  undoToast("Mission removed", () => { m.exp = false; touch(m); save(); syncSoon(); render(); });
+}
+function setWhen(key, when) { const m = S.missions.find(x => x.key === key); if (!m) return; m.when = when; touch(m); save(); syncSoon(); render(); }
 function completeMission(key, el) {
   const m = S.missions.find(x => x.key === key); if (!m || m.done) return;
   const t = T(m.id), k = t ? t.sk : "q";
-  m.done = true; m.doneDate = today();
+  m.done = true; m.doneDate = today(); touch(m);
   let gained = false;
   if (!m.awarded) { m.awarded = true; addXP(k, 15); gained = true; }
   save(); syncSoon();
