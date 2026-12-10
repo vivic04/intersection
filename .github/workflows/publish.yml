@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Stage the site (app files only, no repo tooling)
@@ -27,10 +27,20 @@ jobs:
           mkdir -p _site
           cp -r index.html app.js app.css tree.js sw.js manifest.webmanifest content icons audio .nojekyll _site/
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
-      - id: deployment
+      # GitHub sometimes can't find the upload for a few seconds ("No artifacts named github-pages"),
+      # so if the first deploy fails, wait and try once more before giving up.
+      - id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
         with:
           timeout: 2400000   # 40 minutes, instead of the default 10
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          timeout: 2400000
