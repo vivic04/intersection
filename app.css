@@ -375,3 +375,30 @@ button.wchip{cursor:pointer}
 .mqueue .qrow .txt{display:block;font-size:.88rem;line-height:1.35}
 .mqueue .qrow small{color:var(--muted);font-size:.72rem}
 .mqueue .qbtns{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
+
+/* Missions v35: compact checklist */
+.mlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.mrow{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line);transition:opacity .3s,transform .3s}
+.mlist .mrow:first-child{border-top:0;padding-top:4px}
+.mrow.leaving{opacity:0;transform:translateX(16px)}
+.mcheck{width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.5px solid var(--k);background:transparent;padding:0;cursor:pointer;position:relative}
+.mcheck:hover,.mcheck:active{background:color-mix(in srgb,var(--k) 18%,transparent)}
+.mdot{width:7px;height:7px;border-radius:50%;background:var(--k);margin:7px 0 0 7px;opacity:.7}
+.mbody summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.mbody summary::-webkit-details-marker{display:none}
+.mtxt{font-size:.92rem;line-height:1.35;color:var(--ink)}
+.mmeta{font-size:.75rem;color:var(--muted)}
+.mmeta b{font-weight:600;color:var(--k)}
+.mmore{padding:8px 0 2px;display:flex;flex-direction:column;gap:8px}
+.mmore ol{margin:0;padding-left:18px;font-size:.82rem;color:var(--muted);line-height:1.45}
+.mwhenpick{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:.78rem}
+.mwhenpick span{color:var(--muted)}
+.mwhenpick button,.mact button{background:none;border:0;padding:0;font:inherit;font-size:.78rem;color:var(--muted);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.mwhenpick button.on{color:var(--ink);font-weight:600;text-decoration:none}
+.mact{display:flex;gap:16px}
+.mqueue{margin-top:4px}
+.mqueue summary{cursor:pointer;font-size:.82rem;color:var(--muted);padding:6px 0;list-style:none}
+.mqueue summary::-webkit-details-marker{display:none}
+.mqueue summary::after{content:" ›"}
+.mqueue[open] summary::after{content:" ⌄"}
+.mlist.q .mtxt{color:var(--muted)}

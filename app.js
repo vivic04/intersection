@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "34";
+const APP_VERSION = "35";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -867,20 +867,25 @@ function todayView() {
       return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
   </section>
   <section class="panel missionspanel">
-    <div class="row2"><h3>This week's missions</h3><span class="small muted">+15 xp each</span></div>
-    ${open.length ? open.map(m => { const t = T(m.id); const k = t ? t.sk : "q";
-      return `<div class="mission2" style="--k:var(--${k})">
-        <div class="mwhen"><span>${esc(m.when || "Pick a moment")}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></div>
-        <p class="txt">${esc(missionText(m))}</p>
-        ${m.when ? "" : `<div class="chips mpick mini"><span class="small muted">When will you try it?</span>${MOMENTS.map(x => `<button class="chip" data-setwhen="${esc(m.key)}" data-w="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}
-        ${t ? `<details class="mhow"><summary>How to do it</summary><ol class="list small">${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
-        <div class="mbtns"><button class="btn k sm" data-mission="${esc(m.key)}">✓ Did it</button><button class="link small" data-mlater="${esc(m.key)}">Later</button></div></div>`; }).join("")
-      : `<p class="small muted">${doneN ? "All clear. Your next Learn play will offer a new one, and you choose when to use it." : "Finish a Learn play to get a mission, then pick the real moment this week you'll use it."}</p>`}
-    ${waiting.length ? `<details class="mqueue"><summary>Up next · ${waiting.length} waiting</summary><p class="small muted">They move up as you finish the ones above. Nothing expires.</p>
-      ${waiting.map(m => { const t = T(m.id), k = t ? t.sk : "q"; return `<div class="qrow" style="--k:var(--${k})"><span><span class="txt">${esc(missionText(m))}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></span>
-        <span class="qbtns"><button class="link small" data-mnext="${esc(m.key)}">Do next</button><button class="link small muted" data-mremove="${esc(m.key)}">Remove</button></span></div>`; }).join("")}</details>` : ""}
-    ${doneN ? `<button class="link small" data-gomissions style="align-self:flex-start">Mission log · ${doneN} done →</button>` : ""}
+    <div class="row2"><h3>Missions</h3>${waiting.length ? `<span class="small muted">${waiting.length} queued</span>` : ""}</div>
+    ${open.length ? `<ul class="mlist">${open.map(m => missionRow(m)).join("")}</ul>`
+      : `<p class="small muted">${doneN ? "All clear. Your next Learn play will offer a new one." : "Finish a Learn play to get a mission to try for real."}</p>`}
+    ${waiting.length ? `<details class="mqueue"><summary>Up next</summary><ul class="mlist q">${waiting.map(m => missionRow(m, true)).join("")}</ul></details>` : ""}
+    ${doneN ? `<button class="link small" data-gomissions style="align-self:flex-start">Log · ${doneN} done</button>` : ""}
   </section>`;
+}
+// One compact row per mission: tick to complete, tap the text for how-to, timing and options.
+function missionRow(m, queued) {
+  const t = T(m.id), k = t ? t.sk : "q";
+  return `<li class="mrow" style="--k:var(--${k})">
+    ${queued ? `<span class="mdot"></span>` : `<button class="mcheck" data-mission="${esc(m.key)}" aria-label="Mark done"></button>`}
+    <details class="mbody"><summary><span class="mtxt">${esc(missionText(m))}</span>
+      <span class="mmeta">${m.when ? `<b>${esc(m.when)}</b> · ` : ""}${esc(t ? t.t : "")}</span></summary>
+      <div class="mmore">
+        ${t ? `<ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+        ${queued ? "" : `<div class="mwhenpick"><span>When</span>${MOMENTS.map(x => `<button class="${m.when === x ? "on" : ""}" data-setwhen="${esc(m.key)}" data-w="${esc(x)}">${esc(x)}</button>`).join("")}</div>`}
+        <div class="mact">${queued ? `<button data-mnext="${esc(m.key)}">Do next</button><button data-mremove="${esc(m.key)}">Remove</button>` : `<button data-mlater="${esc(m.key)}">Later</button><button data-mremove="${esc(m.key)}">Remove</button>`}</div>
+      </div></details></li>`;
 }
 
 // Moments: your cheat sheet. A move is earned once one of its techniques reaches Solid (strength ≥ WEAK);
@@ -1487,8 +1492,8 @@ function bind() {
     const fsel = $("#focusSel"); if (fsel) fsel.onchange = () => { setFocus(fsel.value); render(); toast("This week: " + SK[fsel.value].name); };
     $$("[data-newtopic]").forEach(b => b.onclick = () => { const i = pathPick(); if (i >= 0) startSession(b.dataset.newtopic, QUEUE[i]); });
     $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; view = "library"; render(); scrollTo(0, 0); });
-    $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mission2")));
-    $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mission2")));
+    $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mrow")));
+    $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mrow")));
     $$("[data-mnext]").forEach(b => b.onclick = () => nextMission(b.dataset.mnext));
     $$("[data-mremove]").forEach(b => b.onclick = () => removeMission(b.dataset.mremove));
     $$("[data-setwhen]").forEach(b => b.onclick = () => setWhen(b.dataset.setwhen, b.dataset.w));
