@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "32";
+const APP_VERSION = "33";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -192,7 +192,7 @@ function mergeStates(L, R) {
   for (const f of ["mem", "reviews"]) { M[f] = M[f] || {}; for (const [k, v] of Object.entries(R[f] || {})) M[f][k] = better(M[f][k], v); }
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
-  for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done)) ms.set(m.key, m); }
+  for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (m.exp && !a.exp && !a.done)) ms.set(m.key, m); }
   M.missions = [...ms.values()].sort((a, b) => (a.key > b.key ? 1 : -1)).slice(-500);
   const hk = h => h.u || [h.d, h.type, h.id, h.xp, h.score, h.kind, h.at || ""].join("|");
   M.removed = [...new Set([...(M.removed || []), ...(R.removed || [])])];
@@ -832,7 +832,7 @@ function todayView() {
   const item = resume ? resume.item : nextItem();
   const sks = itemSkills(item);
   const dueN = Object.values(S.reviews).filter(r => r.due <= today()).length;
-  const open = S.missions.filter(m => !m.done).reverse();
+  const open = openMissions().reverse();
   const doneN = S.missions.filter(m => m.done).length;
   const minK = ORDER.reduce((m, k) => S.xp[k] < S.xp[m] ? k : m, "q");
   const dayN = Math.min(S.pos + 1, QUEUE.length);
@@ -867,10 +867,14 @@ function todayView() {
       return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
   </section>
   <section class="panel missionspanel">
-    <div class="row2"><h3>Field missions</h3><span class="small muted">+15 xp each</span></div>
+    <div class="row2"><h3>This week's missions</h3><span class="small muted">${open.length}/${MISSION_MAX} · +15 xp each</span></div>
     ${open.length ? open.map(m => { const t = T(m.id); const k = t ? t.sk : "q";
-      return `<button class="mission" style="--k:var(--${k})" data-mission="${esc(m.key)}"><span class="box"></span><span><span class="txt">${esc(m.text)}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}${m.date && m.date !== today() ? " · from " + new Date(m.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : ""}</small></span></button>`; }).join("")
-      : `<p class="small muted">${doneN ? "All caught up. New missions arrive with each Learn play." : "Finish a Learn play to get a real-world mission to try that day."}</p>`}
+      return `<div class="mission2" style="--k:var(--${k})">
+        <div class="mwhen"><span>${esc(m.when || "This week")}</span><small>${SK[k].name} · ${esc(t ? t.t : "")}</small></div>
+        <p class="txt">${esc(missionText(m))}</p>
+        ${t ? `<details class="mhow"><summary>How to do it</summary><ol class="list small">${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
+        <div class="mbtns"><button class="btn k sm" data-mission="${esc(m.key)}">✓ Did it</button><button class="link small" data-mdrop="${esc(m.key)}">Didn't get the chance</button></div></div>`; }).join("")
+      : `<p class="small muted">${doneN ? "All clear. Your next Learn play will offer a new one, and you choose when to use it." : "Finish a Learn play to get a mission, then pick the real moment this week you'll use it."}</p>`}
     ${doneN ? `<button class="link small" data-gomissions style="align-self:flex-start">Mission log · ${doneN} done →</button>` : ""}
   </section>`;
 }
@@ -1437,10 +1441,15 @@ function gradeStep() {
   return html;
 }
 function missionStep() {
-  const t = T(sess.item.id);
-  return `<div class="eyebrow">Take it into your day</div><h2>${esc(t.m)}</h2>
-    <p class="muted">Missions show up on your Today screen. Tick it off once you've done it, for +15 xp.</p>
-    <div class="btnrow"><button class="btn ghost" data-mskip>Skip</button><button class="btn k" data-maccept>Accept mission</button></div>`;
+  const t = T(sess.item.id), w = IX.when && IX.when[t.id], full = openMissions().length >= MISSION_MAX;
+  const pick = sess.mWhen || "";
+  return `<div class="eyebrow">Use it for real this week</div><h2>${esc(missionText({ text: t.m }))}</h2>
+    ${w ? `<p class="small muted">Best moment: ${esc(w.u)}</p>` : ""}
+    <div class="panel"><span class="eyebrow">When will you try it?</span>
+      <div class="chips mpick" style="flex-wrap:wrap">${MOMENTS.map(x => `<button class="chip ${pick === x ? "sel" : ""}" data-mwhen="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+      <input id="mWhenOther" placeholder="Or name it, e.g. Thursday's partner call" value="${MOMENTS.includes(pick) ? "" : esc(pick)}">
+      <p class="small muted">Picking the exact moment makes you far more likely to follow through.${full ? ` You have ${MISSION_MAX} open, so your oldest one will retire to make room.` : ""}</p></div>
+    <div class="btnrow"><button class="btn ghost" data-mskip>Skip</button><button class="btn k" data-maccept ${pick ? "" : "disabled"}>Plan it</button></div>`;
 }
 function doneStep() {
   const nx = nextItem();
@@ -1474,7 +1483,8 @@ function bind() {
     const fsel = $("#focusSel"); if (fsel) fsel.onchange = () => { setFocus(fsel.value); render(); toast("This week: " + SK[fsel.value].name); };
     $$("[data-newtopic]").forEach(b => b.onclick = () => { const i = pathPick(); if (i >= 0) startSession(b.dataset.newtopic, QUEUE[i]); });
     $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; view = "library"; render(); scrollTo(0, 0); });
-    $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b));
+    $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mission2")));
+    $$("[data-mdrop]").forEach(b => b.onclick = () => dropMission(b.dataset.mdrop, b.closest(".mission2")));
     const gm = $("[data-gomissions]"); if (gm) gm.onclick = () => { view = "progress"; render(); setTimeout(() => { const el = $("#missionlog"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 50); };
   }
   if (view === "progress") {
@@ -1688,10 +1698,13 @@ function bindSession() {
     const ticks = $$("[data-tick]").filter(x => x.checked).length, n = $$("[data-tick]").length;
     sess.score = Math.max(1, Math.round(ticks / n * 5)); sess.gradedBy = "self"; award(sks, sess.score * 4); save(); render();
   };
+  $$("[data-mwhen]").forEach(b => b.onclick = () => { sess.mWhen = b.dataset.mwhen; save(); render(); });
+  const mo = $("#mWhenOther"); if (mo) mo.oninput = () => { sess.mWhen = mo.value.trim(); $$("[data-mwhen]").forEach(b => b.classList.remove("sel")); const ma = $("[data-maccept]"); if (ma) ma.disabled = !sess.mWhen; };
   const ma = $("[data-maccept]"); if (ma) ma.onclick = () => {
-    const t = T(sess.item.id);
-    S.missions = S.missions.filter(m => !(m.id === t.id && !m.done));
-    S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, date: today(), done: false });
+    const t = T(sess.item.id); if (!sess.mWhen) return;
+    S.missions.forEach(m => { if (m.id === t.id && !m.done && !m.exp) { m.exp = true; m.expDate = today(); } });
+    S.missions.push({ key: "m" + Date.now(), id: t.id, text: t.m, when: sess.mWhen, date: today(), done: false });
+    retireMissions();
     if (S.missions.length > 500) S.missions = S.missions.slice(-500);
     advance();
   };
@@ -1718,6 +1731,26 @@ function removePlay(key) {
 }
 
 /* ============ Missions ============ */
+// v33: missions are planned for a real moment in your week, at most 3 are open at once, and anything
+// older than a week retires quietly (no penalty). Retired ones aren't shown; the technique keeps its revisits.
+const MISSION_MAX = 3, MISSION_DAYS = 7;
+const MOMENTS = ["My next 1:1", "A team meeting", "An email or message", "A call or partner meeting", "Outside work"];
+const missionText = m => (m.text || "").replace(/\s+today\b(?!['’])/gi, "");
+const openMissions = () => S.missions.filter(m => !m.done && !m.exp);
+function retireMissions() {
+  let changed = false;
+  for (const m of openMissions()) if (m.date && dayGap(m.date, today()) >= MISSION_DAYS) { m.exp = true; m.expDate = today(); changed = true; }
+  const open = openMissions().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (a.key > b.key ? -1 : 1));
+  for (const m of open.slice(MISSION_MAX)) { m.exp = true; m.expDate = today(); changed = true; }
+  return changed;
+}
+function dropMission(key, el) {
+  const m = S.missions.find(x => x.key === key); if (!m || m.done) return;
+  m.exp = true; m.expDate = today(); save(); syncSoon();
+  if (el) { el.classList.add("leaving"); setTimeout(render, 380); } else render();
+  undoToast("Mission dropped, no harm done", () => { m.exp = false; m.expDate = null; save(); syncSoon(); render(); });
+}
+if (retireMissions()) save(); // tidy the backlog on load
 function completeMission(key, el) {
   const m = S.missions.find(x => x.key === key); if (!m || m.done) return;
   const t = T(m.id), k = t ? t.sk : "q";

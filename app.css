@@ -349,3 +349,20 @@ button.wchip{cursor:pointer}
 .tcell.wait{border-style:dashed}
 .tverdict{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;margin:8px 0;border-left:3px solid var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
 .tverdict.fail{border-left-color:var(--e);background:color-mix(in srgb,var(--e) 10%,var(--surface))}
+
+/* Missions v33 */
+.mission2{border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 6%,var(--surface));border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;transition:opacity .35s,transform .35s}
+.mission2.leaving{opacity:0;transform:translateX(24px)}
+.mission2 .mwhen{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mission2 .mwhen span{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--k)}
+.mission2 .mwhen small{color:var(--muted);font-size:.72rem;text-align:right}
+.mission2 .txt{margin:0;font-weight:600;line-height:1.4}
+.mission2 .mhow summary{cursor:pointer;font-size:.8rem;color:var(--muted)}
+.mission2 .mbtns{display:flex;align-items:center;gap:12px;margin-top:2px}
+.btn.sm{padding:7px 14px;font-size:.85rem}
+.mpick .chip{border:1px solid var(--line);background:transparent;cursor:pointer;font:inherit;font-size:.82rem}
+.mpick .chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#mWhenOther{width:100%;margin-top:8px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+#mWhenOther{font:inherit;font-size:.88rem;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-sizing:border-box}
+.mpick .chip::before{display:none}
