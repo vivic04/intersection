@@ -21,8 +21,8 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
   padding-top:max(14px, env(safe-area-inset-top));
   padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right));
-  padding-bottom:calc(var(--tabh) + 28px + env(safe-area-inset-bottom))}
-body.insession{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  padding-bottom:calc(var(--tabh) + 28px + var(--sab, env(safe-area-inset-bottom)))}
+body.insession{padding-bottom:calc(24px + var(--sab, env(safe-area-inset-bottom)))}
 .app{max-width:540px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
 h1{font-size:1.85rem;font-weight:800;line-height:1.08}
@@ -167,13 +167,13 @@ select{font:inherit;color:var(--ink);background:var(--surface);border:1.5px soli
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);
   background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--line);padding:6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left))}
+  border-top:1px solid var(--line);padding:6px max(10px, env(safe-area-inset-right)) calc(6px + var(--sab, env(safe-area-inset-bottom))) max(10px, env(safe-area-inset-left))}
 .tabs button{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--muted);font-size:.7rem;font-weight:700;min-height:52px}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs button.sel{color:var(--ink)}
 body.insession .tabs{display:none}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 22px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-weight:600;font-size:.92rem;z-index:30;max-width:calc(100% - 32px);text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 22px + var(--sab, env(safe-area-inset-bottom)));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-weight:600;font-size:.92rem;z-index:30;max-width:calc(100% - 32px);text-align:center}
 .install{border:1.5px dashed var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px}
 @media (max-width:370px){.map{grid-template-columns:1fr}.map svg{margin:0 auto}}
 @media (prefers-reduced-motion: reduce){.bar span{transition:none}.recbtn.on{animation:none}}

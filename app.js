@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "36";
+const APP_VERSION = "37";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -341,6 +341,19 @@ const listenBtn = (id, label = "Listen") => `<button class="speakbtn" data-say="
 const sayTexts = {}, sayClips = {};
 const NARRATORS = { heart: { name: "Heart · warm, female", dir: "" }, michael: { name: "Michael · calm, male", dir: "m" } };
 // Pre-recorded narration (audio/<key>.mp3). Plays through Silent mode; falls back to the device voice if a clip is missing.
+// Lock the bottom safe-area once. Safari changes env(safe-area-inset-bottom) as its toolbar hides and
+// shows while scrolling, which made the tab bar's spacing jump. Keep the largest value seen; recheck on rotation.
+(function lockSafeArea() {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;height:0;padding-bottom:env(safe-area-inset-bottom)";
+  document.documentElement.appendChild(probe);
+  let max = 0, w = innerWidth;
+  const measure = reset => { if (reset) max = 0; const v = parseFloat(getComputedStyle(probe).paddingBottom) || 0; if (v > max) { max = v; document.documentElement.style.setProperty("--sab", v + "px"); } };
+  measure(true);
+  addEventListener("orientationchange", () => setTimeout(() => measure(true), 300));
+  addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; measure(true); } else measure(false); });
+  if (!max) document.documentElement.style.setProperty("--sab", "0px");
+})();
 const player = new Audio(); player.preload = "none";
 // List of recorded clips per voice (audio/index.json, rebuilt whenever narration is added).
 let CLIPS = null;
