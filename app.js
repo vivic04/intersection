@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "40";
+const APP_VERSION = "41";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -872,8 +872,8 @@ function todayView() {
       <button class="btn" data-start>${resume ? "Continue play" : "Start play"}</button>
       ${!resume && item.redo && pathNext() >= 0 ? `<p class="small" style="opacity:.8;margin-top:10px">Rather explore? <button class="link" data-newtopic="daily" style="color:inherit;text-decoration:underline">Learn a new topic instead</button></p>` : ""}`;
   }
-  // Today follows your day: the move first thing in the morning, the play and surprise around lunch,
-  // the check-in first in the evening. Progress panels stay below.
+  // Start play is always first. Below it, Today follows your day: the move in the morning, the surprise
+  // around lunch, the check-in in the evening. Progress panels stay below.
   const hr = new Date().getHours(), phase = hr < 12 ? "morning" : hr < 17 ? "day" : "evening";
   const parts = {
     hero: `<section class="hero"><div class="ring">${rings(150, false)}</div>${heroBody}</section>`,
@@ -889,7 +889,7 @@ function todayView() {
       return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
   </section>`
   };
-  const order = { morning: ["move", "hero", "strips"], day: ["hero", "strips", "move"], evening: ["move", "strips", "hero"] }[phase].concat(["focus", "tree", "install", "skills"]);
+  const order = { morning: ["hero", "move", "strips"], day: ["hero", "strips", "move"], evening: ["hero", "move", "strips"] }[phase].concat(["focus", "tree", "install", "skills"]);
   return `
   <header class="top">
     <div><div class="eyebrow">${esc(dateStr)}</div><h1>Intersection</h1></div>
