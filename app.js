@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "39";
+const APP_VERSION = "40";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -872,24 +872,30 @@ function todayView() {
       <button class="btn" data-start>${resume ? "Continue play" : "Start play"}</button>
       ${!resume && item.redo && pathNext() >= 0 ? `<p class="small" style="opacity:.8;margin-top:10px">Rather explore? <button class="link" data-newtopic="daily" style="color:inherit;text-decoration:underline">Learn a new topic instead</button></p>` : ""}`;
   }
+  // Today follows your day: the move first thing in the morning, the play and surprise around lunch,
+  // the check-in first in the evening. Progress panels stay below.
+  const hr = new Date().getHours(), phase = hr < 12 ? "morning" : hr < 17 ? "day" : "evening";
+  const parts = {
+    hero: `<section class="hero"><div class="ring">${rings(150, false)}</div>${heroBody}</section>`,
+    strips: replayStrip() + surpriseStrip(),
+    move: movePanel(),
+    focus: focusPanel(),
+    tree: `<section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
+    <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>`,
+    install,
+    skills: `<section class="panel skillspanel">
+    <div class="row2"><h3>Your skills</h3><span class="small muted">Weakest: <b style="color:var(--${minK})">${SK[minK].name}</b></span></div>
+    <div class="ledger">${ORDER.map(k => { const xp = S.xp[k], L = lvl(xp);
+      return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
+  </section>`
+  };
+  const order = { morning: ["move", "hero", "strips"], day: ["hero", "strips", "move"], evening: ["move", "strips", "hero"] }[phase].concat(["focus", "tree", "install", "skills"]);
   return `
   <header class="top">
     <div><div class="eyebrow">${esc(dateStr)}</div><h1>Intersection</h1></div>
     <div class="streak">${flame}<b class="mono">${streak()}</b></div>
   </header>
-  ${replayStrip()}
-  ${surpriseStrip()}
-  <section class="hero"><div class="ring">${rings(150, false)}</div>${heroBody}</section>
-  ${focusPanel()}
-  <section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
-    <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>
-  ${install}
-  <section class="panel skillspanel">
-    <div class="row2"><h3>Your skills</h3><span class="small muted">Weakest: <b style="color:var(--${minK})">${SK[minK].name}</b></span></div>
-    <div class="ledger">${ORDER.map(k => { const xp = S.xp[k], L = lvl(xp);
-      return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
-  </section>
-  ${movePanel()}`;
+  ${order.map(k => parts[k] || "").join("\n  ")}`;
 }
 // One compact row per mission: tick to complete, tap the text for how-to, timing and options.
 function missionRow(m, queued) {
@@ -1189,7 +1195,7 @@ function settingsView() {
   <section class="panel">
     <h3>Daily nudge</h3>
     ${st.notifOn ? `<p class="small"><b style="color:var(--good)">● On.</b> <span class="muted">One notification at ${fmtHour(st.notifHour ?? 9)}, only on days you haven't played yet.</span></p>
-      <label class="tgl"><input type="checkbox" id="surpOn" ${st.surpOff ? "" : "checked"}> Surprise situation, once a day at a random time (11 am–7 pm)</label>
+      <label class="tgl"><input type="checkbox" id="surpOn" ${st.surpOff ? "" : "checked"}> Surprise situation on weekdays, at a random time between 11:30 am and 4:30 pm</label>
       <label class="tgl"><input type="checkbox" id="debriefOn" ${st.debriefOff ? "" : "checked"}> Evening check-in at 8 pm for today's move</label>
       <label class="tgl"><input type="checkbox" id="replayOn" ${st.replayOff ? "" : "checked"}> Weekly replay on Sundays at 6 pm</label>
       <div class="field"><label for="notifHour">Time</label><select id="notifHour">${Array.from({ length: 17 }, (_, i) => i + 6).map(h => `<option value="${h}" ${h === (st.notifHour ?? 9) ? "selected" : ""}>${fmtHour(h)}</option>`).join("")}</select></div>
@@ -1760,8 +1766,8 @@ function bindSession() {
 const MOVE_DAYS = 3, OWN_USES = 3;
 const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-// Today's surprise time: same formula as scripts/nudge.mjs, between 11:00 and 19:00.
-const surpriseMin = date => 11 * 60 + dayHash("surp" + date) % (8 * 60);
+// Today's surprise time: same formula as scripts/nudge.mjs, between 11:30 and 16:30 (clear of the commute and the gym).
+const surpriseMin = date => 11 * 60 + 30 + dayHash("surp" + date) % (5 * 60);
 const fmtMin = m => fmtHour(Math.floor(m / 60)).replace(" ", ":" + String(m % 60).padStart(2, "0") + " ");
 const moveLogs = id => (S.history || []).filter(h => h.type === "move" && (!id || h.id === id));
 const realUses = id => new Set(moveLogs(id).filter(h => h.r === "used").map(h => h.d)).size;

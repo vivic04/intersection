@@ -1,5 +1,5 @@
 // Sends up to three kinds of notification a day, each at most once: the morning play (at the time chosen in the app,
-// skipped if you've played), a surprise situation at a random time between 11:00 and 19:00, and an evening check-in
+// skipped if you've played), a surprise situation on weekdays between 11:30 and 16:30, and an evening check-in
 // for today's move (skipped if you've logged it). One kind per run; the workflow remembers which were sent today.
 // Reads two files from the user's private progress gist: the push subscription and the synced progress.
 import webpush from "web-push";
@@ -54,9 +54,9 @@ const SENT = { play: process.env.SENT_PLAY === "true", surprise: process.env.SEN
 const weekday = new Date(today + "T12:00:00Z").getUTCDay();
 const gapDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const KIND = process.env.KIND || "play";
-// Same formula as the app: today's surprise time, between 11:00 and 19:00.
+// Same formula as the app: today's surprise time.
 const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-const surpMin = 11 * 60 + dayHash("surp" + today) % (8 * 60);
+const surpMin = 11 * 60 + 30 + dayHash("surp" + today) % (5 * 60); // 11:30 to 16:30, clear of the commute and the gym
 const doy = Math.floor((Date.parse(today) - Date.parse(today.slice(0, 4) + "-01-01")) / 864e5);
 const pick = arr => arr[doy % arr.length];
 const move = prog && prog.move;
@@ -66,7 +66,7 @@ let kind = null;
 if (FORCE) kind = KIND;
 else if (push.debrief !== false && !SENT.debrief && move && move.loggedOn !== today && hour >= (push.debriefHour || 20) && hour <= (push.debriefHour || 20) + 2) kind = "debrief";
 else if (push.replay !== false && !SENT.replay && weekday === 0 && hour >= 18 && hour <= 19 && (prog && prog.learnedN || 0) >= 3 && !(prog && prog.lastReplay && gapDays(prog.lastReplay, today) < 5)) kind = "replay";
-else if (push.surprise !== false && !SENT.surprise && !(prog && prog.surpOff) && (prog && prog.learnedN || 0) >= 3 && prog.surpDone !== today && mins >= surpMin && mins <= surpMin + 180) kind = "surprise";
+else if (push.surprise !== false && weekday >= 1 && weekday <= 5 && !SENT.surprise && !(prog && prog.surpOff) && (prog && prog.learnedN || 0) >= 3 && prog.surpDone !== today && mins >= surpMin && mins <= surpMin + 180) kind = "surprise";
 else if (!SENT.play && hour - +push.hour >= 0 && hour - +push.hour <= 2 && !log[today]) kind = "play";
 if (!kind) { console.log(`Local ${parts.hour}:${parts.minute}. Nothing due (surprise at ${Math.floor(surpMin / 60)}:${String(surpMin % 60).padStart(2, "0")}, sent: ${JSON.stringify(SENT)}).`); process.exit(0); }
 

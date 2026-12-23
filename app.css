@@ -446,3 +446,15 @@ button.wchip{cursor:pointer}
 .patterns .reallist li{flex-direction:column;align-items:flex-start;gap:2px}
 .patterns .reallist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
 .patterns .reallist li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line);font-size:.88rem}
+
+/* v40: Today reorders by time of day, so wide layouts flow in two columns instead of fixed areas */
+@media (min-width:700px){
+  .app.v-today{grid-auto-flow:row dense}
+  .app.v-today > .surprise{grid-column:1 / -1}
+}
+@media (min-width:1100px){
+  .app.v-today{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:none}
+  .app.v-today > .top,.app.v-today > .hero,.app.v-today > .treepanel,.app.v-today > .skillspanel,.app.v-today > .missionspanel,
+  .app.v-today > .focuspanel,.app.v-today > .movepanel,.app.v-today > .surprise,.app.v-today > .install{grid-area:auto;grid-row:auto}
+  .app.v-today > .top,.app.v-today > .install,.app.v-today > .surprise{grid-column:1 / -1}
+}
