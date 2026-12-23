@@ -50,7 +50,9 @@ const tz = push.tz || "America/Toronto";
 const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(p => [p.type, p.value]));
 const today = `${parts.year}-${parts.month}-${parts.day}`, hour = +parts.hour, mins = hour * 60 + +parts.minute;
 const log = (prog && prog.log) || {};
-const SENT = { play: process.env.SENT_PLAY === "true", surprise: process.env.SENT_SURPRISE === "true", debrief: process.env.SENT_DEBRIEF === "true" };
+const SENT = { play: process.env.SENT_PLAY === "true", surprise: process.env.SENT_SURPRISE === "true", debrief: process.env.SENT_DEBRIEF === "true", replay: process.env.SENT_REPLAY === "true" };
+const weekday = new Date(today + "T12:00:00Z").getUTCDay();
+const gapDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const KIND = process.env.KIND || "play";
 // Same formula as the app: today's surprise time, between 11:00 and 19:00.
 const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -63,6 +65,7 @@ const move = prog && prog.move;
 let kind = null;
 if (FORCE) kind = KIND;
 else if (push.debrief !== false && !SENT.debrief && move && move.loggedOn !== today && hour >= (push.debriefHour || 20) && hour <= (push.debriefHour || 20) + 2) kind = "debrief";
+else if (push.replay !== false && !SENT.replay && weekday === 0 && hour >= 18 && hour <= 19 && (prog && prog.learnedN || 0) >= 3 && !(prog && prog.lastReplay && gapDays(prog.lastReplay, today) < 5)) kind = "replay";
 else if (push.surprise !== false && !SENT.surprise && !(prog && prog.surpOff) && (prog && prog.learnedN || 0) >= 3 && prog.surpDone !== today && mins >= surpMin && mins <= surpMin + 180) kind = "surprise";
 else if (!SENT.play && hour - +push.hour >= 0 && hour - +push.hour <= 2 && !log[today]) kind = "play";
 if (!kind) { console.log(`Local ${parts.hour}:${parts.minute}. Nothing due (surprise at ${Math.floor(surpMin / 60)}:${String(surpMin % 60).padStart(2, "0")}, sent: ${JSON.stringify(SENT)}).`); process.exit(0); }
@@ -72,6 +75,10 @@ if (kind === "debrief") {
   title = pick(["Did today's move happen?", "Quick check-in", "How did it go today?", "One tap before bed"]);
   body = move ? `${move.text} Used it, missed it, or no chance?` : "Log how today's move went. One tap.";
   url = "./#move";
+} else if (kind === "replay") {
+  title = pick(["🎞️ Replay your week", "🎞️ Game film time", "🎞️ Three moments from your week"]);
+  body = "Tag up to 3 real moments and the move that fit. About 2 minutes.";
+  url = "./#replay";
 } else if (kind === "surprise") {
   title = pick(["⚡ Surprise situation", "⚡ Something just came up", "⚡ Quick one: what do you do?", "⚡ 60 seconds. Go."]);
   body = pick(["A situation from what you've covered. Can you handle it?", "No warning, like real life. About a minute.", "Pick the move before you overthink it.", "Real conversations don't wait for you to be ready."]);

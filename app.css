@@ -434,3 +434,15 @@ button.wchip{cursor:pointer}
 .realpanel .reallist li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:.88rem}
 .realpanel .reallist li span:first-child{flex:1}
 .realpanel .reallist li b{font-size:.72rem;color:var(--k)}
+
+/* v39: replay + this-or-that */
+.opt small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px;font-weight:400}
+.rpchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.rpchips button{font:inherit;font-size:.88rem;padding:9px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.rpchips button:active{background:var(--soft)}
+.rptag{font-size:.78rem;font-weight:700;color:var(--muted);margin:0}
+#rpSearch{width:100%;box-sizing:border-box;font:inherit;font-size:.9rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);margin-top:10px}
+#rpLine{min-height:80px}
+.patterns .reallist li{flex-direction:column;align-items:flex-start;gap:2px}
+.patterns .reallist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.patterns .reallist li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line);font-size:.88rem}

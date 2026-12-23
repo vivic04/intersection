@@ -11,7 +11,7 @@ on:
       kind:
         description: "Which one to test"
         type: choice
-        options: [play, surprise, debrief]
+        options: [play, surprise, debrief, replay]
         default: play
 jobs:
   nudge:
@@ -32,9 +32,13 @@ jobs:
         if: github.event_name == 'schedule'
         uses: actions/cache/restore@v4
         with: { path: .sent-debrief, key: "nudge-debrief-${{ steps.day.outputs.date }}" }
+      - id: replay
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with: { path: .sent-replay, key: "nudge-replay-${{ steps.day.outputs.date }}" }
       - id: all
         run: |
-          if [ "${{ steps.play.outputs.cache-hit }}" = "true" ] && [ "${{ steps.surprise.outputs.cache-hit }}" = "true" ] && [ "${{ steps.debrief.outputs.cache-hit }}" = "true" ]; then
+          if [ "${{ steps.play.outputs.cache-hit }}" = "true" ] && [ "${{ steps.surprise.outputs.cache-hit }}" = "true" ] && [ "${{ steps.debrief.outputs.cache-hit }}" = "true" ] && [ "${{ steps.replay.outputs.cache-hit }}" = "true" ]; then
             echo "::notice::All of today's notifications were already sent."; echo "done=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.all.outputs.done != 'true'
@@ -55,6 +59,7 @@ jobs:
           SENT_PLAY: ${{ steps.play.outputs.cache-hit || 'false' }}
           SENT_SURPRISE: ${{ steps.surprise.outputs.cache-hit || 'false' }}
           SENT_DEBRIEF: ${{ steps.debrief.outputs.cache-hit || 'false' }}
+          SENT_REPLAY: ${{ steps.replay.outputs.cache-hit || 'false' }}
       - if: github.event_name == 'schedule' && steps.send.outputs.sent != ''
         run: mkdir -p ".sent-${{ steps.send.outputs.sent }}" && date > ".sent-${{ steps.send.outputs.sent }}/stamp"
       - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'play'
@@ -66,3 +71,6 @@ jobs:
       - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'debrief'
         uses: actions/cache/save@v4
         with: { path: .sent-debrief, key: "nudge-debrief-${{ steps.day.outputs.date }}" }
+      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'replay'
+        uses: actions/cache/save@v4
+        with: { path: .sent-replay, key: "nudge-replay-${{ steps.day.outputs.date }}" }
