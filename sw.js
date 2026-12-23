@@ -1,5 +1,5 @@
 // Offline support: app shell is cached on install; everything else is cached as it's fetched.
-const CACHE = "intersection-v37";
+const CACHE = "intersection-v38";
 const SHELL = ["./", "index.html", "app.css", "app.js", "tree.js", "manifest.webmanifest",
   "content/core.js", "content/questions.js", "content/comms.js", "content/execution.js",
   "content/negotiation.js", "content/sales.js", "content/challenges.js", "content/variants.js", "content/more_q.js", "content/more_c.js", "content/more_e.js", "content/more_n.js", "content/more_s.js", "content/ownership.js", "content/view.js", "content/moments.js", "content/when.js",
@@ -28,5 +28,10 @@ self.addEventListener("push", e => {
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => { for (const c of cs) { if ("focus" in c) return c.focus(); } return self.clients.openWindow((e.notification.data && e.notification.data.url) || "./"); }));
+  const url = (e.notification.data && e.notification.data.url) || "./";
+  // If the app is already open, tell it which screen to show; otherwise open it at that screen.
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    for (const c of cs) { if ("focus" in c) { c.postMessage({ type: "open", url }); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

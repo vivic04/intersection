@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "37";
+const APP_VERSION = "38";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -150,7 +150,11 @@ function nextUpInfo() {
     return { title: itemTitle(it), skill: itemSkills(it).map(k => SK[k].name).join(" + "), label: itemLabel(it), tip: t ? firstSentence(t.idea) : firstSentence(CH(it.id).scene) };
   } catch (e) { return null; }
 }
-function snapshot() { return JSON.stringify(Object.assign({}, S, { nextUp: nextUpInfo(), settings: Object.assign({}, S.settings, { apiKey: "", ghToken: "", vapidPrivate: "" }) })); }
+function moveInfo() {
+  try { const m = currentMove(); if (!m) return null; const t = T(m.id), lg = loggedToday();
+    return { text: missionText({ text: t.m }), when: IX.when[m.id].u, title: t.t, since: m.since, loggedOn: lg ? lg.d : null }; } catch (e) { return null; }
+}
+function snapshot() { return JSON.stringify(Object.assign({}, S, { nextUp: nextUpInfo(), move: moveInfo(), surpDone: surpriseDone() ? today() : null, learnedN: Object.keys(S.learned).length, surpOff: !!S.settings.surpOff, settings: Object.assign({}, S.settings, { apiKey: "", ghToken: "", vapidPrivate: "" }) })); }
 function adopt(j) {
   const keep = { apiKey: S.settings.apiKey, ghToken: S.settings.ghToken, gistId: S.settings.gistId, lastSync: S.settings.lastSync };
   S = deepMerge(blank(), j);
@@ -296,7 +300,7 @@ function seeded(seed) { let x = Math.abs(seed) % 2147483647 || 7; return () => (
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 function itemSkills(item) { return isTest(item.id) ? [item.id[2]] : item.type === "challenge" ? CH(item.id).sk : [T(item.id).sk]; }
 function itemTitle(item) { return isTest(item.id) ? TEST(item.id).t : item.type === "challenge" ? CH(item.id).t : T(item.id).t; }
-const typeLabel = { test: "Checkpoint · prove it in new situations", learn: "Learn + drill", speak: "Speaking drill", challenge: "Intersection challenge", mastery: "Mastery round", redo: "Strengthen" };
+const typeLabel = { surprise: "Surprise situation", test: "Checkpoint · prove it in new situations", learn: "Learn + drill", speak: "Speaking drill", challenge: "Intersection challenge", mastery: "Mastery round", redo: "Strengthen" };
 function itemLabel(item) {
   if (item.featured) return "New technique, added for you";
   if (item.redo) { const r = S.mem[item.id]; return "Strengthen" + (item.v ? " · " + VARY_LABEL[item.v] : "") + (r && r.last ? " · last " + r.last + "/5" : ""); }
@@ -577,7 +581,7 @@ const fromB64u = str => { const b = atob(str.replace(/-/g, "+").replace(/_/g, "/
 function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
 async function writePushFile(extra) {
   const st = S.settings;
-  const body = Object.assign({ enabled: !!st.notifOn, hour: st.notifHour ?? 9, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, vapidPublic: st.vapidPublic, vapidPrivate: st.vapidPrivate, subscription: st.pushSub || null }, extra || {});
+  const body = Object.assign({ enabled: !!st.notifOn, hour: st.notifHour ?? 9, surprise: !st.surpOff, debrief: !st.debriefOff, debriefHour: 20, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, vapidPublic: st.vapidPublic, vapidPrivate: st.vapidPrivate, subscription: st.pushSub || null }, extra || {});
   const r = await gh("/gists/" + st.gistId, { method: "PATCH", body: JSON.stringify({ files: { [PUSH_FILE]: { content: JSON.stringify(body) } } }) });
   if (!r.ok) throw new Error("Couldn't save the notification setting to your cloud backup (" + r.status + ").");
 }
@@ -739,7 +743,8 @@ function nextItem() {
 }
 function stepsFor(item) {
   if (item.type === "test") return ["test"];
-  if (item.type === "learn") return ["learn", "quiz", "drill", "grade", "mission"];
+  if (item.type === "surprise") return ["surprise"];
+  if (item.type === "learn") return ["learn", "quiz", "drill", "grade"];
   if (item.type === "speak") return ["recap", "scene", "record", "grade"];
   return ["scene", "record", "grade"];
 }
@@ -768,6 +773,7 @@ function finishSession() {
     S.learned[it.id] = d;
   } else if (it.type === "speak") S.spoken[it.id] = d;
   else if (it.type === "test") return finishTest();
+  else if (it.type === "surprise") return finishSurprise();
   else S.chDone[it.id] = d;
   const had = earnedSet();
   if (sess.score > 0) applyGrade(it.id, sess.score); // a skipped drill (score 0) isn't a grade
@@ -869,6 +875,7 @@ function todayView() {
     <div><div class="eyebrow">${esc(dateStr)}</div><h1>Intersection</h1></div>
     <div class="streak">${flame}<b class="mono">${streak()}</b></div>
   </header>
+  ${surpriseStrip()}
   <section class="hero"><div class="ring">${rings(150, false)}</div>${heroBody}</section>
   ${focusPanel()}
   <section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
@@ -879,13 +886,7 @@ function todayView() {
     <div class="ledger">${ORDER.map(k => { const xp = S.xp[k], L = lvl(xp);
       return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
   </section>
-  <section class="panel missionspanel">
-    <div class="row2"><h3>Missions</h3>${waiting.length ? `<span class="small muted">${waiting.length} queued</span>` : ""}</div>
-    ${open.length ? `<ul class="mlist">${open.map(m => missionRow(m)).join("")}</ul>`
-      : `<p class="small muted">${doneN ? "All clear. Your next Learn play will offer a new one." : "Finish a Learn play to get a mission to try for real."}</p>`}
-    ${waiting.length ? `<details class="mqueue"><summary>Up next</summary><ul class="mlist q">${waiting.map(m => missionRow(m, true)).join("")}</ul></details>` : ""}
-    ${doneN ? `<button class="link small" data-gomissions style="align-self:flex-start">Log · ${doneN} done</button>` : ""}
-  </section>`;
+  ${movePanel()}`;
 }
 // One compact row per mission: tick to complete, tap the text for how-to, timing and options.
 function missionRow(m, queued) {
@@ -1106,6 +1107,11 @@ function progressView() {
     const lc = IX.lib.filter(l => l.sk === k && S.learned[l.id]).length;
     return `<div class="lrow" style="--k:var(--${k})"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)} · ${xp} xp</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span><span class="small muted">${lc}/${IX.lib.filter(l => l.sk === k).length} techniques learned · ${lvlFloor(L + 1) - xp} xp to L${L + 1}</span></div>`; }).join("")}</div></section>
   ${(() => {
+    return "";
+  })()}
+  ${realPanel()}
+  ${(() => { const q = missionQueue(); return q.length ? `<section class="panel missionspanel"><details class="mqueue"><summary>Saved missions · ${q.length}</summary><p class="small muted">From before Today's move. Tick any you do; remove the rest.</p><ul class="mlist">${q.map(m => missionRow(m)).join("")}</ul></details></section>` : ""; })()}
+  ${(() => {
     const done = S.missions.filter(m => m.done).sort((a, b) => (b.doneDate || "").localeCompare(a.doneDate || "") || (b.key > a.key ? 1 : -1));
     if (!done.length) return "";
     const by = {}; done.forEach(m => { const t = T(m.id); const k = t ? t.sk : "q"; by[k] = (by[k] || 0) + 1; });
@@ -1121,7 +1127,7 @@ function progressView() {
     if (!recent.length) return "";
     return `<section class="panel recentpanel"><div class="row2"><h3>Recent plays</h3><span class="small muted">Tap Remove to undo a mistake</span></div><div>${recent.map(h => {
       const k = playKey(h), sk = isTest(h.id) ? [h.id[2]] : T(h.id) ? [T(h.id).sk] : CH(h.id) ? CH(h.id).sk : ["q"];
-      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id }))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
+      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc((h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
         ${confirmKey === k ? `<span class="btnrow" style="flex-wrap:nowrap;gap:6px"><button class="link small" style="color:var(--bad)" data-rmyes="${esc(k)}">Remove</button><button class="link small" data-rmno>Keep</button></span>` : `<button class="link small" data-rm="${esc(k)}">Remove</button>`}</div>`; }).join("")}</div>
       ${S.history.length > 8 ? `<button class="link small" data-recentall>${recentAll ? "Show fewer" : "Show more"}</button>` : ""}</section>`;
   })()}
@@ -1179,6 +1185,8 @@ function settingsView() {
   <section class="panel">
     <h3>Daily nudge</h3>
     ${st.notifOn ? `<p class="small"><b style="color:var(--good)">● On.</b> <span class="muted">One notification at ${fmtHour(st.notifHour ?? 9)}, only on days you haven't played yet.</span></p>
+      <label class="tgl"><input type="checkbox" id="surpOn" ${st.surpOff ? "" : "checked"}> Surprise situation, once a day at a random time (11 am–7 pm)</label>
+      <label class="tgl"><input type="checkbox" id="debriefOn" ${st.debriefOff ? "" : "checked"}> Evening check-in at 8 pm for today's move</label>
       <div class="field"><label for="notifHour">Time</label><select id="notifHour">${Array.from({ length: 17 }, (_, i) => i + 6).map(h => `<option value="${h}" ${h === (st.notifHour ?? 9) ? "selected" : ""}>${fmtHour(h)}</option>`).join("")}</select></div>
       <div class="btnrow"><button class="btn soft" id="notifPreview">Preview</button><button class="btn ghost" id="notifOff">Turn off</button></div>
       <details class="small"><summary class="muted" style="cursor:pointer">One-time GitHub step (if you haven't done it)</summary>
@@ -1216,7 +1224,7 @@ function sessionView() {
   let body = "";
   if (sess.finished) body = doneStep();
   else if (step === "review") body = reviewStep();
-  else body = ({ test: testStep, learn: learnStep, quiz: quizStep, drill: drillStep, grade: gradeStep, mission: missionStep, recap: recapStep, scene: sceneStep, record: recordStep })[step]();
+  else body = ({ surprise: surpriseStep, test: testStep, learn: learnStep, quiz: quizStep, drill: drillStep, grade: gradeStep, mission: missionStep, recap: recapStep, scene: sceneStep, record: recordStep })[step]();
   return `<div style="--k:var(--${k});display:flex;flex-direction:column;gap:16px">${head}<section class="card">${body}</section></div>`;
 }
 function reviewStep() {
@@ -1501,6 +1509,7 @@ function bind() {
     const fsel = $("#focusSel"); if (fsel) fsel.onchange = () => { setFocus(fsel.value); render(); toast("This week: " + SK[fsel.value].name); };
     $$("[data-newtopic]").forEach(b => b.onclick = () => { const i = pathPick(); if (i >= 0) startSession(b.dataset.newtopic, QUEUE[i]); });
     $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; view = "library"; render(); scrollTo(0, 0); });
+    bindMoves();
     $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mrow")));
     $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mrow")));
     $$("[data-mnext]").forEach(b => b.onclick = () => nextMission(b.dataset.mnext));
@@ -1514,6 +1523,9 @@ function bind() {
     $$("[data-rmyes]").forEach(b => b.onclick = () => { const k = b.dataset.rmyes; confirmKey = null; removePlay(k); });
     const ra = $("[data-recentall]"); if (ra) ra.onclick = () => { recentAll = !recentAll; render(); };
     $$("[data-reopen]").forEach(b => b.onclick = () => reopenMission(b.dataset.reopen));
+    $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mrow")));
+    $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mrow")));
+    $$("[data-mremove]").forEach(b => b.onclick = () => removeMission(b.dataset.mremove));
     const la = $("[data-logall]"); if (la) la.onclick = () => { missionLogAll = !missionLogAll; render(); const el = $("#missionlog"); if (el) el.scrollIntoView(); };
   }
   if (view === "progress") {
@@ -1582,6 +1594,8 @@ function bindSettings() {
   const nf = $("#notifOff"); if (nf) nf.onclick = async () => { await disableNotifications(); toast("Daily nudge off"); render(); };
   const pm = $("#pathMode"); if (pm) pm.onchange = e => { S.settings.path = e.target.value; save(); syncSoon(); toast(focusOn() ? "Focus weeks on" : "Mixed order on"); };
   const pc = $("#pace"); if (pc) pc.onchange = e => { S.settings.pace = e.target.value; save(); syncSoon(); $("#paceNote").textContent = PACE[S.settings.pace].note; toast("Pace set to " + PACE[S.settings.pace].name); };
+  const so = $("#surpOn"); if (so) so.onchange = async () => { S.settings.surpOff = !so.checked; save(); syncSoon(); try { await writePushFile(); } catch (err) { toast(err.message); } };
+  const dbo = $("#debriefOn"); if (dbo) dbo.onchange = async () => { S.settings.debriefOff = !dbo.checked; save(); syncSoon(); try { await writePushFile(); } catch (err) { toast(err.message); } };
   const nh = $("#notifHour"); if (nh) nh.onchange = async e => { S.settings.notifHour = +e.target.value; save(); try { await writePushFile(); toast("Nudge moved to " + fmtHour(S.settings.notifHour)); } catch (err) { toast(err.message); } };
   const np = $("#notifPreview"); if (np) np.onclick = async () => {
     try { const reg = await navigator.serviceWorker.ready; const n = nextUpInfo() || {};
@@ -1622,6 +1636,7 @@ function bindSettings() {
 function award(sks, n) { sess.gained += addXP(sks, n); }
 function bindSession() {
   const sks = itemSkills(sess.item);
+  bindSurprise();
   $$("[data-exit]").forEach(b => b.onclick = exitSession);
   $$("[data-next]").forEach(b => b.onclick = advance);
   $$("[data-rev]").forEach(b => b.onclick = () => {
@@ -1731,6 +1746,176 @@ function bindSession() {
   const ms = $("[data-mskip]"); if (ms) ms.onclick = advance;
 }
 
+/* ============ Use it for real (v38) ============ */
+// Council verdict: one move at a time attached to real moments, a 3-tap evening check-in, and a once-a-day
+// surprise at a random time. Real use (not quizzes) is the route to "Owned". Results go into the play history,
+// so they sync and count toward XP like everything else. Nothing here builds a backlog: a missed day just passes.
+const MOVE_DAYS = 3, OWN_USES = 3;
+const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+// Today's surprise time: same formula as scripts/nudge.mjs, between 11:00 and 19:00.
+const surpriseMin = date => 11 * 60 + dayHash("surp" + date) % (8 * 60);
+const fmtMin = m => fmtHour(Math.floor(m / 60)).replace(" ", ":" + String(m % 60).padStart(2, "0") + " ");
+const moveLogs = id => (S.history || []).filter(h => h.type === "move" && (!id || h.id === id));
+const realUses = id => new Set(moveLogs(id).filter(h => h.r === "used").map(h => h.d)).size;
+const isOwned = id => realUses(id) >= OWN_USES;
+const loggedToday = () => moveLogs().find(h => h.d === today());
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function pickMove(exclude) {
+  const pool = IX.lib.filter(t => S.learned[t.id] && IX.when && IX.when[t.id] && t.id !== exclude);
+  if (!pool.length) return null;
+  const fsk = focusOn() && S.focus && S.focus.sk, recent = moveLogs().slice(-20).map(h => h.id), d = today();
+  const score = t => (t.sk === fsk ? 3 : 0) + (moveLogs(t.id).some(h => h.r === "missed" && dayGap(h.d, d) <= 7) ? 3 : 0)
+    + (S.mem[t.id] && S.mem[t.id].m < WEAK ? 2 : 0) - (isOwned(t.id) ? 6 : 0) - (recent.includes(t.id) ? 3 : 0)
+    + (dayHash(d + t.id) % 100) / 100;
+  return pool.sort((a, b) => score(b) - score(a))[0].id;
+}
+// A move stays for up to 3 days. It changes the day after you use it, or after 3 days without a chance.
+function currentMove() {
+  const d = today(), m = S.move;
+  if (m && T(m.id) && m.since) {
+    const logs = moveLogs(m.id).filter(h => h.d >= m.since);
+    const usedBefore = logs.some(h => h.r === "used" && h.d < d);
+    if (!usedBefore && dayGap(m.since, d) < MOVE_DAYS) return m;
+  }
+  const id = pickMove(m && m.id); if (!id) return null;
+  S.move = { id, since: d }; save(); syncSoon();
+  return S.move;
+}
+function swapMove() { const m = currentMove(); const id = pickMove(m && m.id); if (!id) return; S.move = { id, since: today() }; save(); syncSoon(); render(); toast("New move"); }
+function logMove(r) {
+  const m = currentMove(); if (!m) return;
+  const t = T(m.id), xp = r === "used" ? 15 : r === "missed" ? 5 : 0;
+  S.history = S.history.filter(h => !(h.type === "move" && h.d === today()));
+  const h = { d: today(), type: "move", id: m.id, r, xp, at: Date.now(), u: uid() };
+  S.history.push(h);
+  // A missed moment is the best signal there is: bring the technique back as a revisit tomorrow.
+  if (r === "missed" && S.mem[m.id]) { S.mem[m.id].due = addDays(today(), 1); S.mem[m.id].last = Math.min(S.mem[m.id].last || 3, 3); }
+  S.xp = deriveXP(); save(); syncSoon(); render();
+  if (r === "used" && isOwned(m.id)) toast(`🏅 Owned: ${t.t}`);
+}
+function rateMove(o) { const h = loggedToday(); if (!h) return; h.o = o; save(); syncSoon(); render(); }
+function sawMove() { const h = loggedToday(); if (h) { h.saw = !h.saw; } else { S.history.push({ d: today(), type: "move", id: currentMove().id, r: "none", saw: true, xp: 5, at: Date.now(), u: uid() }); } S.xp = deriveXP(); save(); syncSoon(); render(); }
+function undoMove() { S.history = S.history.filter(h => !(h.type === "move" && h.d === today())); S.xp = deriveXP(); save(); syncSoon(); render(); }
+
+function movePanel() {
+  const m = currentMove();
+  if (!m) return `<section class="panel movepanel"><h3>Today's move</h3><p class="small muted">Learn a few techniques and your first real-world move shows up here.</p></section>`;
+  const t = T(m.id), w = IX.when[m.id], lg = loggedToday(), uses = realUses(m.id), day = dayGap(m.since, today()) + 1;
+  const evening = new Date().getHours() >= 12;
+  const dots = Array.from({ length: OWN_USES }, (_, i) => `<i class="${i < uses ? "on" : ""}"></i>`).join("");
+  let check = "";
+  if (lg && lg.r === "used") check = `<div class="mvdone">✓ Used it${lg.o ? " · " + { worked: "it worked", mixed: "mixed", flop: "it flopped" }[lg.o] : ""}${lg.saw ? " · spotted it too" : ""}
+      ${lg.o ? "" : `<span class="mvrate">How did it land? <button data-mvrate="worked">Worked</button><button data-mvrate="mixed">Mixed</button><button data-mvrate="flop">Flopped</button></span>`}
+      <button class="mvundo" data-mvundo>Undo</button></div>`;
+  else if (lg && lg.r) check = `<div class="mvdone">${lg.r === "missed" ? "Noted: the moment came and went. It comes back tomorrow." : "No chance today. Same move tomorrow."}${lg.saw ? " Spotted someone else use it." : ""} <button class="mvundo" data-mvundo>Undo</button></div>`;
+  else check = `<div class="mvcheck"><span>${evening ? "How did it go today?" : "Tonight, log how it went:"}</span>
+      <div><button data-mvlog="used">Used it</button><button data-mvlog="missed">Moment came, missed it</button><button data-mvlog="none">No chance</button></div>
+      <button class="mvsaw" data-mvsaw>Saw someone else use it</button></div>`;
+  return `<section class="panel movepanel" style="--k:var(--${t.sk})">
+    <div class="row2"><h3>Today's move</h3><button class="link small" data-mvswap>Swap</button></div>
+    <p class="mvwhen">Best moment: ${esc(w.u)}</p>
+    <p class="mvdo">${esc(missionText({ text: t.m }))}</p>
+    <details class="mvhow"><summary>${esc(t.t)} · day ${Math.min(day, MOVE_DAYS)} of ${MOVE_DAYS} · <span class="mvdots" title="Real uses toward Owned">${dots}</span></summary>
+      <ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>
+    ${check}
+  </section>`;
+}
+
+/* ---- Surprise: once a day at a random time, a 60-second situation from what you've covered ---- */
+const surpriseDone = () => (S.history || []).some(h => h.type === "surprise" && h.d === today());
+function surpriseReady() {
+  if (S.settings.surpOff || surpriseDone()) return false;
+  if (IX.lib.filter(t => S.learned[t.id]).length < 3) return false;
+  return nowMin() >= surpriseMin(today());
+}
+function surpriseItem() {
+  const d = today(), learned = IX.lib.filter(t => S.learned[t.id]);
+  // Replay a moment you missed recently, otherwise anything you've covered that hasn't come up lately.
+  const missed = moveLogs().filter(h => h.r === "missed" && dayGap(h.d, d) <= 3).map(h => h.id).find(id => S.learned[id]);
+  const recent = (S.history || []).filter(h => h.type === "surprise").slice(-6).map(h => h.id);
+  const pool = learned.filter(t => !recent.includes(t.id));
+  const id = missed || (pool.length ? pool : learned).sort((a, b) => dayHash(d + a.id) - dayHash(d + b.id))[0].id;
+  const fmts = ["pick", "say", "pick", "quiz"], fmt = missed ? "say" : fmts[dayHash("fmt" + d) % fmts.length];
+  const vars = IX.vars[id] || [], v = vars.length ? vars[dayHash("v" + d) % vars.length] : null;
+  return { type: "surprise", id, fmt, scene: v ? v[0] : T(id).scene, ask: v ? v[1] : T(id).ask, replay: !!missed };
+}
+function openSurprise() { if (surpriseDone()) return toast("Today's surprise is done. Another one tomorrow."); view = "today"; startSession("practice", surpriseItem()); }
+function surpriseOptions(it) {
+  const t = T(it.id), learned = IX.lib.filter(x => S.learned[x.id] && x.id !== it.id && IX.when[x.id]);
+  const same = learned.filter(x => x.sk === t.sk), other = learned.filter(x => x.sk !== t.sk);
+  const pick = (arr, n, salt) => arr.slice().sort((a, b) => dayHash(salt + a.id) - dayHash(salt + b.id)).slice(0, n);
+  let ds = pick(same, 1, "d1" + it.id).concat(pick(other, 2, "d2" + it.id)).slice(0, 2);
+  if (ds.length < 2) ds = ds.concat(pick(IX.lib.filter(x => x.id !== it.id && !ds.includes(x) && IX.when[x.id]), 2 - ds.length, "d3"));
+  return [t].concat(ds).sort((a, b) => dayHash("o" + a.id) - dayHash("o" + b.id));
+}
+function surpriseStep() {
+  const it = sess.item, t = T(it.id), sp = sess.sp || (sess.sp = {});
+  const head = `<div class="eyebrow">⚡ Surprise${it.replay ? " · a moment you missed" : ""}</div>`;
+  const scene = `<p class="spscene">${esc(it.scene)}</p>`;
+  if (it.fmt === "quiz") {
+    const q = t.q[dayHash("q" + today()) % t.q.length];
+    if (sp.pick == null) return head + `<h2>${esc(q[0])}</h2><div class="opts">${q[1].map((o, i) => `<button class="opt" data-sppick="${i}">${esc(o)}</button>`).join("")}</div>`;
+    const ok = sp.pick === q[2];
+    return head + `<h2>${esc(q[0])}</h2><div class="opts">${q[1].map((o, i) => `<div class="opt ${i === q[2] ? "right" : i === sp.pick ? "wrong" : ""}">${esc(o)}</div>`).join("")}</div>
+      <p class="${ok ? "good" : ""}"><b>${ok ? "Right." : "Not quite."}</b> ${esc(q[3])}</p><p class="small muted">From: ${esc(t.t)}</p>
+      <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
+  }
+  if (it.fmt === "pick") {
+    const opts = surpriseOptions(it);
+    if (sp.pick == null) return head + scene + `<h2>Which move fits?</h2><div class="opts">${opts.map(o => `<button class="opt" data-sppick="${o.id}">${esc(o.t)}</button>`).join("")}</div>`;
+    const ok = sp.pick === it.id, chosen = T(sp.pick);
+    return head + scene + `<h2>Which move fits?</h2><div class="opts">${opts.map(o => `<div class="opt ${o.id === it.id ? "right" : o.id === sp.pick ? "wrong" : ""}">${esc(o.t)}</div>`).join("")}</div>
+      <p><b>${ok ? "Right." : "Not this time."}</b> ${esc(t.t)} fits: ${esc(IX.when[it.id].u)}</p>
+      ${ok ? "" : `<p class="small muted">${esc(chosen.t)} fits: ${esc(IX.when[chosen.id].u)}</p>`}
+      <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
+  }
+  // "say": answer first (out loud or typed), then see the move and rate yourself.
+  if (!sp.reveal) return head + scene + `<h2>${esc(it.ask)}</h2>
+      <textarea id="spAns" placeholder="Type it, or just say it out loud">${esc(sp.ans || "")}</textarea>
+      <button class="btn wide k" data-spreveal>Show the move</button>`;
+  return head + scene + `${sp.ans ? `<p class="spans">“${esc(sp.ans)}”</p>` : ""}
+      <div class="panel"><span class="eyebrow">The move: ${esc(t.t)}</span><ol class="list small">${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
+      <h3>How close were you?</h3>
+      <div class="btnrow"><button class="btn ghost" data-spdone="2">Missed it</button><button class="btn ghost" data-spdone="3">Partly</button><button class="btn k" data-spdone="4">Nailed it</button></div>`;
+}
+function finishSurprise() {
+  const it = sess.item, d = today();
+  if (sess.score > 0) applyGrade(it.id, sess.score);
+  S.history.push({ d, type: "surprise", id: it.id, fmt: it.fmt, score: sess.score || null, xp: sess.gained, kind: "practice", at: Date.now(), u: uid() });
+  sess.finished = true; S.xp = deriveXP(); syncSoon();
+}
+function surpriseStrip() {
+  if (!surpriseReady()) return "";
+  return `<button class="surprise" data-surprise><span>⚡</span><span><b>Surprise situation</b><small>About 60 seconds · from what you've covered</small></span><span class="go">Go</span></button>`;
+}
+function bindMoves() {
+  $$("[data-mvlog]").forEach(b => b.onclick = () => logMove(b.dataset.mvlog));
+  $$("[data-mvrate]").forEach(b => b.onclick = () => rateMove(b.dataset.mvrate));
+  const sw = $("[data-mvswap]"); if (sw) sw.onclick = swapMove;
+  const sa = $("[data-mvsaw]"); if (sa) sa.onclick = sawMove;
+  const un = $("[data-mvundo]"); if (un) un.onclick = undoMove;
+  const su = $("[data-surprise]"); if (su) su.onclick = () => startSession("practice", surpriseItem());
+}
+function bindSurprise() {
+  const sp = sess && sess.sp; if (!sp) return;
+  $$("[data-sppick]").forEach(b => b.onclick = () => { sp.pick = sess.item.fmt === "quiz" ? +b.dataset.sppick : b.dataset.sppick; save(); render(); });
+  const a = $("#spAns"); if (a) a.oninput = () => { sp.ans = a.value; save(); };
+  const rv = $("[data-spreveal]"); if (rv) rv.onclick = () => { sp.reveal = true; save(); render(); };
+  $$("[data-spdone]").forEach(b => b.onclick = () => { sess.score = +b.dataset.spdone; award(itemSkills(sess.item), 10); advance(); });
+}
+// Real-world record for Progress: techniques you've used for real, and which are Owned.
+function realPanel() {
+  const logs = moveLogs(); if (!logs.length) return "";
+  const ids = [...new Set(logs.filter(h => h.r === "used").map(h => h.id))];
+  const used = logs.filter(h => h.r === "used").length, missed = logs.filter(h => h.r === "missed").length, saw = logs.filter(h => h.saw).length;
+  return `<section class="panel realpanel"><div class="row2"><h3>Used for real</h3><span class="small muted mono">${ids.filter(isOwned).length} owned</span></div>
+    <p class="small muted">${used} real uses · ${missed} missed moments · ${saw} spotted. A technique is Owned after ${OWN_USES} real uses on different days.</p>
+    ${ids.length ? `<ul class="reallist">${ids.sort((a, b) => realUses(b) - realUses(a)).map(id => { const t = T(id); return `<li style="--k:var(--${t.sk})"><span>${esc(t.t)}</span><span class="mvdots">${Array.from({ length: OWN_USES }, (_, i) => `<i class="${i < realUses(id) ? "on" : ""}"></i>`).join("")}</span>${isOwned(id) ? `<b>Owned</b>` : ""}</li>`; }).join("")}</ul>` : ""}
+  </section>`;
+}
+
 /* ============ Removing a play (e.g. an accidental score) ============ */
 const playKey = h => h.u || [h.d, h.type, h.id, h.xp, h.score, h.kind, h.at || ""].join("|");
 function rebuildMem(id) {
@@ -1745,7 +1930,7 @@ function removePlay(key) {
   const h = S.history.find(x => playKey(x) === key); if (!h) return;
   S.removed = S.removed || []; S.removed.push(key);
   S.history = S.history.filter(x => playKey(x) !== key);
-  if (S.log[h.d]) { S.log[h.d]--; if (!S.log[h.d]) delete S.log[h.d]; }
+  if (S.log[h.d] && h.type !== "move" && h.type !== "surprise") { S.log[h.d]--; if (!S.log[h.d]) delete S.log[h.d]; }
   rebuildMem(h.id); S.xp = deriveXP();
   save(); syncSoon(); render(); toast("Play removed. Scores and XP recalculated.");
 }
@@ -1837,6 +2022,13 @@ if ("serviceWorker" in navigator) {
   // When a new version takes over, reload once so the update shows immediately (never mid-session)
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && view !== "session") location.reload(); });
 }
+function openFromNotification(url) {
+  if (view === "session") return;
+  if (/#surprise/.test(url || "")) { if (surpriseReady()) openSurprise(); else { view = "today"; render(); } }
+  else if (/#move/.test(url || "")) { view = "today"; render(); setTimeout(() => { const el = $(".movepanel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "open") openFromNotification(e.data.url); });
+if (location.hash) { const h = location.hash; history.replaceState(null, "", location.pathname); openFromNotification(h); }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (S.settings.ghToken && S.settings.gistId) syncPush(); }
   else { if (view === "today") render(); syncPull(false); }

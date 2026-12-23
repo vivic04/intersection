@@ -1,45 +1,68 @@
 name: Daily nudge
 on:
   schedule:
-    - cron: "7,37 * * * *"   # every 30 min; the script only sends once, in the window after your chosen local time
+    - cron: "7,37 * * * *"   # every 30 min; the script decides if anything is due (morning play, surprise, evening check-in)
   workflow_dispatch:
     inputs:
       force:
         description: "Send a test notification now"
         type: boolean
         default: true
+      kind:
+        description: "Which one to test"
+        type: choice
+        options: [play, surprise, debrief]
+        default: play
 jobs:
   nudge:
     runs-on: ubuntu-latest
     steps:
       - id: day
         run: echo "date=$(TZ=America/Toronto date +%F)" >> "$GITHUB_OUTPUT"
-      - id: sent
+      # One marker per kind per day, so each notification is sent at most once a day.
+      - id: play
         if: github.event_name == 'schedule'
         uses: actions/cache/restore@v4
-        with:
-          path: .nudge-sent
-          key: nudge-sent-${{ steps.day.outputs.date }}
-      - if: steps.sent.outputs.cache-hit == 'true'
-        run: echo "::notice::Already nudged today."
-      - if: steps.sent.outputs.cache-hit != 'true'
+        with: { path: .sent-play, key: "nudge-sent-${{ steps.day.outputs.date }}" }
+      - id: surprise
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with: { path: .sent-surprise, key: "nudge-surprise-${{ steps.day.outputs.date }}" }
+      - id: debrief
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with: { path: .sent-debrief, key: "nudge-debrief-${{ steps.day.outputs.date }}" }
+      - id: all
+        run: |
+          if [ "${{ steps.play.outputs.cache-hit }}" = "true" ] && [ "${{ steps.surprise.outputs.cache-hit }}" = "true" ] && [ "${{ steps.debrief.outputs.cache-hit }}" = "true" ]; then
+            echo "::notice::All of today's notifications were already sent."; echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.all.outputs.done != 'true'
         uses: actions/checkout@v4
-      - if: steps.sent.outputs.cache-hit != 'true'
+      - if: steps.all.outputs.done != 'true'
         uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - if: steps.sent.outputs.cache-hit != 'true'
+      - if: steps.all.outputs.done != 'true'
         run: npm install --no-save web-push@3.6.7
       - id: send
-        if: steps.sent.outputs.cache-hit != 'true'
+        if: steps.all.outputs.done != 'true'
         run: node scripts/nudge.mjs
         env:
           GIST_ID: ${{ secrets.GIST_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE: ${{ github.event.inputs.force || 'false' }}
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'true'
-        run: mkdir -p .nudge-sent && date > .nudge-sent/stamp
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'true'
+          KIND: ${{ github.event.inputs.kind || 'play' }}
+          SENT_PLAY: ${{ steps.play.outputs.cache-hit || 'false' }}
+          SENT_SURPRISE: ${{ steps.surprise.outputs.cache-hit || 'false' }}
+          SENT_DEBRIEF: ${{ steps.debrief.outputs.cache-hit || 'false' }}
+      - if: github.event_name == 'schedule' && steps.send.outputs.sent != ''
+        run: mkdir -p ".sent-${{ steps.send.outputs.sent }}" && date > ".sent-${{ steps.send.outputs.sent }}/stamp"
+      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'play'
         uses: actions/cache/save@v4
-        with:
-          path: .nudge-sent
-          key: nudge-sent-${{ steps.day.outputs.date }}
+        with: { path: .sent-play, key: "nudge-sent-${{ steps.day.outputs.date }}" }
+      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'surprise'
+        uses: actions/cache/save@v4
+        with: { path: .sent-surprise, key: "nudge-surprise-${{ steps.day.outputs.date }}" }
+      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'debrief'
+        uses: actions/cache/save@v4
+        with: { path: .sent-debrief, key: "nudge-debrief-${{ steps.day.outputs.date }}" }

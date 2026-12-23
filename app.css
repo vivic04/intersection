@@ -403,3 +403,34 @@ button.wchip{cursor:pointer}
 .mqueue[open] summary::after{content:" ⌄"}
 .mlist.q .mtxt{color:var(--muted)}
 .mbest{margin:0;font-size:.8rem;color:var(--ink)}
+
+/* Use it for real (v38): today's move, check-in, surprise */
+.movepanel .mvwhen{margin:2px 0 0;font-size:.8rem;color:var(--muted)}
+.movepanel .mvdo{margin:2px 0 4px;font-size:1.02rem;font-weight:650;line-height:1.35}
+.mvhow summary{list-style:none;cursor:pointer;font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.mvhow summary::-webkit-details-marker{display:none}
+.mvhow ol{margin:6px 0 0;padding-left:18px;font-size:.82rem;color:var(--muted);line-height:1.45}
+.mvdots{display:inline-flex;gap:3px;vertical-align:middle}
+.mvdots i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--k);display:inline-block}
+.mvdots i.on{background:var(--k)}
+.mvcheck{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.mvcheck>span{font-size:.82rem;color:var(--muted)}
+.mvcheck>div{display:flex;flex-wrap:wrap;gap:6px}
+.mvcheck>div button{font:inherit;font-size:.82rem;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.mvcheck>div button:first-child{background:var(--k);border-color:var(--k);color:#fff}
+.mvsaw,.mvundo,.mvrate button{background:none;border:0;padding:0;font:inherit;font-size:.78rem;color:var(--muted);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;align-self:flex-start}
+.mvdone{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;font-size:.85rem;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.mvrate{display:inline-flex;gap:10px;color:var(--muted);font-size:.78rem}
+.surprise{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer}
+.surprise>span:first-child{font-size:1.3rem}
+.surprise small{display:block;color:var(--muted);font-size:.76rem}
+.surprise .go{font-weight:700;font-size:.85rem;padding:6px 14px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.spscene{font-size:1rem;line-height:1.45;padding:12px 14px;border-radius:12px;background:var(--soft);margin:6px 0 4px}
+.spans{font-style:italic;color:var(--muted)}
+.opt.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.tgl{display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin:6px 0}
+.realpanel .reallist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.realpanel .reallist li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:.88rem}
+.realpanel .reallist li span:first-child{flex:1}
+.realpanel .reallist li b{font-size:.72rem;color:var(--k)}
