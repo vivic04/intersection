@@ -307,7 +307,13 @@ function bindYou() {
 /* ---- Library: skills, stories you can tell, lessons from real life ---- */
 let libTab = "skills", storyEdit = null;
 const storiesLive = () => (S.stories || []).filter(s => !s.gone).sort((a, b) => (b.at || 0) - (a.at || 0));
-const libTabs = () => `<div class="moods three" role="group" aria-label="Library">${[["skills", "Skills"], ["stories", "Stories"], ["lessons", "Lessons"]].map(([k, l]) => `<button data-libtab="${k}" class="${libTab === k ? "on" : ""}" aria-pressed="${libTab === k}">${l}</button>`).join("")}</div>`;
+const libTabs = () => `<div class="moods" role="group" aria-label="Library">${[["skills", "Skills"], ["map", "Map"], ["stories", "Stories"], ["lessons", "Lessons"]].map(([k, l]) => `<button data-libtab="${k}" class="${libTab === k ? "on" : ""}" aria-pressed="${libTab === k}">${l}</button>`).join("")}</div>`;
+// The map: every situation, the move for it, and how close you are to owning it. Search it like a cheat sheet.
+function mapView() {
+  return `<header><div class="sub">Library</div><h1>What to use when</h1></header>${libTabs()}${momentMap()}
+  <input type="search" id="momentq" class="msearch" value="${esc(momentQ)}" placeholder="Search: vague, blank, email" aria-label="Search situations">
+  <div id="momentlist">${momentsView()}</div>`;
+}
 function storiesView() {
   const E = storyEdit, list = storiesLive();
   const form = E ? `<section class="panel"><h3>${E.u ? "Edit story" : "New story"}</h3>

@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "45";
+const APP_VERSION = "46";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -902,24 +902,23 @@ function momentChart() {
 let mapPick = null;
 // Mind map: you in the centre, situation groups around you, a node per move. Only earned moves get a label.
 function momentMap() {
-  const G = IX.moments || [], W = 470, H = 430, cx = W / 2, cy = H / 2, R1 = 74, R2 = 138;
+  // Tall rather than wide, so labels stay readable on a phone. Each side's dots are nudged apart so labels never overlap.
+  const G = IX.moments || [], W = 400, H = 560, cx = W / 2, cy = H / 2;
   const all = MOMENT_ALL(), n = all.filter(m => ["earned", "mastered"].includes(momentState(m))).length;
   let lines = "", nodes = "", labels = "";
-  G.forEach((g, gi) => {
-    const ga = -Math.PI / 2 + gi * 2 * Math.PI / G.length, gx = cx + R1 * Math.cos(ga), gy = cy + R1 * Math.sin(ga);
-    const span = Math.min(1.1, 2 * Math.PI / G.length * 0.85);
-    lines += `<line x1="${cx}" y1="${cy}" x2="${gx.toFixed(1)}" y2="${gy.toFixed(1)}" class="mm-trunk"/>`;
-    g.items.forEach((m, i) => {
-      const st = momentState(m), got = st === "earned" || st === "mastered";
-      const a = ga + (g.items.length === 1 ? 0 : -span / 2 + span * i / (g.items.length - 1));
-      const r = R2 + (i % 2 ? 30 : 0), x = cx + r * Math.cos(a), y = cy + r * Math.sin(a), key = gi + "." + i, sel = mapPick === key;
-      lines += `<line x1="${gx.toFixed(1)}" y1="${gy.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="mm-twig ${got ? "on" : ""}"/>`;
-      nodes += `<g class="mm-leaf ${st} ${sel ? "sel" : ""}" data-mm="${key}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${got ? 7 : 4}" class="dot"/></g>`;
-      if (got || sel) { const right = Math.cos(a) >= 0, lx = x + (right ? 10 : -10), ly = y + 3.5;
-        labels += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${right ? "start" : "end"}" class="mm-label ${got ? "" : "dim"}">${esc(m.s || m.when)}</text>`; }
-    });
-    nodes += `<g class="mm-group"><circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="5"/><text x="${gx.toFixed(1)}" y="${(gy + (gy < cy ? -10 : 16)).toFixed(1)}" text-anchor="middle">${esc(g.gs || g.g)}</text></g>`;
-  });
+  const pts = [], hubs = G.map((g, gi) => { const a = -Math.PI / 2 + gi * 2 * Math.PI / G.length; return { g, gi, a, x: cx + 58 * Math.cos(a), y: cy + 96 * Math.sin(a) }; });
+  hubs.forEach(h => { const span = Math.min(1.1, 2 * Math.PI / G.length * 0.85);
+    h.g.items.forEach((m, i) => { const a = h.a + (h.g.items.length === 1 ? 0 : -span / 2 + span * i / (h.g.items.length - 1));
+      pts.push({ h, m, key: h.gi + "." + i, right: Math.cos(a) >= 0, x: cx + (i % 2 ? 104 : 88) * Math.cos(a), y: cy + (i % 2 ? 252 : 206) * Math.sin(a) }); }); });
+  [true, false].forEach(side => { const c = pts.filter(p => p.right === side).sort((a, b) => a.y - b.y), gap = Math.min(20, (H - 24) / Math.max(1, c.length));
+    for (let k = 0; k < 60; k++) for (let q = 1; q < c.length; q++) { const d = gap - (c[q].y - c[q - 1].y); if (d > 0) { c[q].y += d / 2; c[q - 1].y -= d / 2; } }
+    c.forEach((p, q) => { p.y = Math.max(12 + q * gap, Math.min(H - 12 - (c.length - 1 - q) * gap, p.y)); }); });
+  hubs.forEach(h => { lines += `<line x1="${cx}" y1="${cy}" x2="${h.x.toFixed(1)}" y2="${h.y.toFixed(1)}" class="mm-trunk"/>`; });
+  pts.forEach(p => { const st = momentState(p.m), got = st === "earned" || st === "mastered", sel = mapPick === p.key;
+    lines += `<line x1="${p.h.x.toFixed(1)}" y1="${p.h.y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" class="mm-twig ${got ? "on" : ""}"/>`;
+    nodes += `<g class="mm-leaf ${st} ${sel ? "sel" : ""}" data-mm="${p.key}"><rect x="${(p.right ? p.x - 14 : 0).toFixed(1)}" y="${(p.y - 10).toFixed(1)}" width="${(p.right ? W - p.x + 14 : p.x + 14).toFixed(1)}" height="20" fill="transparent"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${got ? 7 : 4}" class="dot"/></g>`;
+    if (got || sel) labels += `<text x="${(p.x + (p.right ? 11 : -11)).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="${p.right ? "start" : "end"}" class="mm-label ${got ? "" : "dim"}">${esc(p.m.s || p.m.when)}</text>`; });
+  hubs.forEach(h => { labels += `<g class="mm-group"><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5"/><text x="${h.x.toFixed(1)}" y="${(h.y + (h.y < cy ? -11 : 18)).toFixed(1)}" text-anchor="middle">${esc(h.g.gs || h.g.g)}</text></g>`; });
   nodes += `<circle cx="${cx}" cy="${cy}" r="22" class="mm-core"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" class="mm-core-t">You</text>`;
   let detail = `<p class="small muted">Tap a dot to see its move. Moves light up and get a label when their technique reaches Solid.</p>`;
   if (mapPick) { const [gi, i] = mapPick.split(".").map(Number), m = G[gi] && G[gi].items[i];
@@ -985,6 +984,7 @@ function momentsView() {
 function libraryView() {
   const k = libSkill, list = IX.lib.filter(l => l.sk === k);
   const chs = IX.ch.filter(c => c.sk.includes(k));
+  if (libTab === "map") return mapView();
   if (libTab === "stories") return storiesView();
   if (libTab === "lessons") return lessonsView();
   let html = `<header><div class="sub">${IX.lib.length} techniques, ${IX.ch.length} challenges</div><h1>Library</h1></header>${libTabs()}
@@ -1065,7 +1065,6 @@ function progressView() {
     <div class="stat"><b class="mono">${bestStreak()}</b><span>Best streak</span></div>
     <div class="stat"><b class="mono">${avg}</b><span>Avg score (last 20)</span></div>
   </div>
-  ${momentMap()}
   ${(() => {
     const learnedIds = Object.keys(S.mem);
     if (!learnedIds.length) return "";
@@ -1480,7 +1479,7 @@ function doneStep() {
 
 /* ============ Binding ============ */
 function bind() {
-  $$("[data-tab]").forEach(b => b.onclick = () => { if (view === "session") return; view = b.dataset.tab; if (view === "library") { libTab = "skills"; storyEdit = null; } render(); scrollTo(0, 0); });
+  $$("[data-tab]").forEach(b => b.onclick = () => { if (view === "session") return; view = b.dataset.tab; if (view === "library") storyEdit = null; render(); scrollTo(0, 0); });
   $$("[data-say]").forEach(b => b.onclick = () => playClip(sayClips[b.dataset.say], sayTexts[b.dataset.say], b));
   if (view === "today") {
     const st = $("[data-start]"); if (st) st.onclick = () => S.cur && !S.cur.finished && S.cur.date === today() ? startSession(S.cur.kind) : startSession("daily", moodItem(dayOf(today()).m));
@@ -1510,8 +1509,6 @@ function bind() {
   if (view === "progress") {
     $$("[data-taketest]").forEach(b => b.onclick = () => startSession("practice", { type: "test", id: b.dataset.taketest }));
     $$("[data-strength]").forEach(b => b.onclick = () => startSession("practice", strengthenItem(b.dataset.strength)));
-    $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });
-    $$(".mmap [data-open]").forEach(b => b.onclick = () => { view = "library"; libDetail(b.dataset.open); });
   }
   if (view === "progress") bindYou();
   if (view === "take") bindTake();
@@ -1521,6 +1518,7 @@ function bind() {
   if (view === "judge") bindJudge();
   if (view === "library") {
     bindLibTabs();
+    $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });
     $$("[data-seg]").forEach(b => b.onclick = () => { libSkill = b.dataset.seg; render(); });
     const bindOpen = () => $$("[data-open]").forEach(b => b.onclick = () => libDetail(b.dataset.open));
     bindOpen();

@@ -572,3 +572,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--v)}
 .goal .guide>summary,.roadd>summary{font-size:.88rem;color:var(--muted)}
 .roadd{margin-left:24px}
 .sendbox{background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:14px;padding:12px 14px}
+
+/* v46: the map lives in the Library */
+#momentlist{display:flex;flex-direction:column;gap:18px}
+.app.v-library > .mmap,.app.v-library > .msearch,.app.v-library > #momentlist{grid-column:1 / -1}
+.mm-group text{font-size:12px} .mm-label{font-size:13px;pointer-events:none} .mmap .mm{width:100%;max-width:440px;margin:0 auto;display:block;height:auto}
+.moment .chip{white-space:normal;text-align:left;border-radius:14px}
