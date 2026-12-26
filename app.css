@@ -558,3 +558,17 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--v)}
 .sprow{align-items:center} .sprow .link{min-height:44px;white-space:nowrap}
 .aicheck{display:flex;flex-direction:column;gap:12px} .aicheck a.btn{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .recheck .aicheck .panel{background:var(--bg)}
+
+/* v45: the details behind each plan item */
+.guide>summary{list-style:none;cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:6px}
+.guide>summary::-webkit-details-marker{display:none}
+.guide>summary::after{content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.guide[open]>summary::after{transform:rotate(225deg) translate(-3px,-3px)}
+.guide>div{display:flex;flex-direction:column;gap:8px;padding-bottom:6px;overflow-wrap:anywhere}
+.guide h4{font-family:var(--display);font-size:1rem;margin:10px 0 0}
+.guide ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.dayhero .guide{border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);margin-bottom:-8px}
+.dayhero .guide>summary{justify-content:center}
+.goal .guide>summary,.roadd>summary{font-size:.88rem;color:var(--muted)}
+.roadd{margin-left:24px}
+.sendbox{background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:14px;padding:12px 14px}

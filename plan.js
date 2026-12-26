@@ -15,6 +15,113 @@ const REP = {
   ship: { one: "Fix shipped", many: "fixes shipped", do: "Ship one fix a user asked for.", how: "Pick the smallest one that came up more than once." },
   evals: { one: "Quality measured", many: "quality checks", do: "Measure the quality of your platform's answers.", how: "Thirty real questions with known good answers. Count what's right, then group what's wrong." }
 };
+/* ---- The details behind each thing in the plan (v45). Rounds change each time, so rep 2 isn't rep 1 again. ----
+   who: who to ask · msg: ready to send · run: how it goes, minute by minute · ask: what they (or you) ask · start: first words · good: what good looks like */
+const MOCK_OPEN = "\"I work in strategy and operations on an AI team, and I studied computer science. I sit between the engineers and the business. Recently I ___. I'm moving toward product because ___.\"";
+const MOCK_BLANK = "If you blank: stop, say \"let me take a second\", look at your next bullet. A pause sounds confident. A restart doesn't.";
+const GUIDE = {
+  mock: { rounds: [
+    { t: "AI product manager, first screen", role: "an AI product manager job at a mid-size tech company", stage: "the first call with a recruiter or hiring manager",
+      who: ["A friend who has interviewed people, in any field", "Someone from uni now in tech, product or consulting", "They don't need to know product. The sheet below tells them what to ask."],
+      ask: ["Tell me about yourself.", "Why product, and why now?", "What have you built or launched, and what was your part in it?", "Tell me about a time you worked with engineers.", "Explain something technical as if I'm not technical.", "What questions do you have for me?"],
+      good: ["Your intro lands in under 60 seconds", "Every answer starts with the answer, then the reason", "You finish with one good question of your own"] },
+    { t: "Product operations, behavioural", role: "a product operations or AI strategy job", stage: "a second round about how you work",
+      who: ["Someone two to five years ahead of you", "A friend in operations, consulting or project work", "A former colleague who'll be honest with you"],
+      ask: ["Tell me about a time you were handed something vague.", "Tell me about a disagreement at work. How did it end?", "What's something you got wrong?", "How do you decide what to do first when everything's urgent?", "Tell me about changing someone's mind.", "What would your manager say you need to work on?"],
+      good: ["Each story has a problem, your decision and a result", "You say \"I\" for your part, not \"we\"", "No story runs past two minutes"] },
+    { t: "Product case, out loud", role: "an associate or AI product manager job", stage: "a product case with no slides and no prep",
+      who: ["Someone who works in product, design or consulting", "No one like that? Ask in a product community or on ADPList", "A sharp friend works too, if they keep asking why"],
+      ask: ["Pick an app you use every day. What would you improve first?", "Who is that for, and what are they trying to do?", "How would you know it worked?", "You can only build one of your ideas. Which one?", "Your engineers say it'll take three months. Now what?", "What could go wrong if AI did this part?"],
+      good: ["You ask one or two questions before answering", "You say your structure first: user, problem, options, pick, measure", "You make a clear choice and defend it"] },
+    { t: "Final round, with pushback", role: "an AI product manager job", stage: "the last round with a senior leader who interrupts",
+      who: ["The most senior person who'd say yes", "Someone you find a little intimidating", "A stranger is best. It should feel uncomfortable."],
+      ask: ["Why you, and not someone with product experience?", "I don't buy that. Convince me.", "What's your view on AI agents: useful now or hype?", "Give me that in one sentence.", "Tell me about your hardest month at work.", "What would you do in your first 90 days?"],
+      good: ["You stay calm when interrupted and answer the actual question", "You have a view and one reason for it", "You change your mind only when they give you a reason"] },
+    { t: "Metrics and trade-offs", role: "a product manager job", stage: "a round on numbers and judgment",
+      who: ["Someone in product, data or finance", "A friend who likes arguing about numbers"],
+      ask: ["Sign-ups are up but usage is down. What's going on?", "What one number would you watch for this product?", "How could that number go up while the product gets worse?", "Two teams want the same engineer. How do you decide?", "How would you test this before building it?"],
+      good: ["You name the user behaviour behind the number", "You check one cause at a time", "You say what you'd do next, not only what you'd look at"] },
+    { t: "AI quality round", role: "an AI product manager job", stage: "a round on whether an AI feature is good enough to launch",
+      who: ["An engineer or data scientist", "Anyone who has shipped an AI feature"],
+      ask: ["How would you know this AI feature is good enough to launch?", "It's right 95% of the time. Do we ship?", "What kinds of mistakes matter most here?", "How would you test it with no users yet?", "Quality dropped last week. Walk me through what you'd check."],
+      good: ["You start from what a wrong answer costs the user", "You describe real test examples, not only a percentage", "You say who decides, and what would make you stop the launch"] } ] },
+  present: { rounds: [
+    { t: "Explain something you know well", topic: "One thing you've built or launched, for someone who's never heard of it" },
+    { t: "Recommend something", topic: "One change you'd make to a product you use, and why" },
+    { t: "Teach something", topic: "One AI idea your friends keep getting wrong" } ],
+    who: ["One friend on a call is enough", "No one free? Record it in one take on your phone"],
+    run: ["10 minutes: write three bullets, five words each. No sentences.", "3 minutes: present it standing up, one take", "2 minutes: ask what they'd tell someone else you said"],
+    start: "Say the point first: \"By the end of this you'll know why ___.\"",
+    good: ["You looked at the bullets, not a script", "They can repeat your main point back", "You finished inside three minutes"] },
+  story: { rounds: [
+    { t: "Something you launched", topic: "What was missing, what you made, who uses it now" },
+    { t: "Something vague you made clear", topic: "What you were handed, how you broke it down, what came out" },
+    { t: "Something you got wrong", topic: "What happened, what you missed, what you do differently now" },
+    { t: "A disagreement", topic: "What each of you wanted, what you did, how it ended" },
+    { t: "Something you dropped or said no to", topic: "What it was, how you decided, what that freed up" } ],
+    who: ["Alone out loud counts", "Better: tell a friend who doesn't know the background"],
+    run: ["2 minutes: write three lines in Library, Stories: the problem, what you did, what changed", "2 minutes: tell it out loud without reading", "1 minute: tell it again, shorter"],
+    start: "Start in the middle: \"We had ___, and nobody could ___.\"",
+    good: ["Under two minutes", "One clear decision that was yours", "It ends on what changed, with a number if you have one"] },
+  user: { rounds: [
+    { t: "Someone who uses it often", topic: "Find out what they come back for" }, { t: "Someone who stopped", topic: "Find out what made them stop. Don't defend it." }, { t: "Someone who never started", topic: "Find out what they do instead" } ],
+    who: ["Colleagues who opened your platform in the last month", "Friends who use one of your own apps", "One person at a time, 15 minutes"],
+    msg: "Hey, could I steal 15 minutes this week? I'm trying to make this more useful and I'd love to hear how you actually use it. No prep needed, and honest is better than nice.",
+    run: ["2 minutes: say you're here to learn, not to sell", "10 minutes: ask about the last time they used it, step by step", "3 minutes: read back what you heard and ask what you got wrong"],
+    ask: ["When did you last open it? What were you trying to do?", "What happened next?", "What did you do before this existed?", "What nearly made you give up?", "Who else should I talk to?"],
+    askT: "What to ask", start: "\"Take me back to the last time you used it. What was going on?\"",
+    good: ["They talked more than you did", "You got one real example, not an opinion", "You wrote down one thing to fix"] },
+  ship: { rounds: [{ t: "One small fix someone asked for", topic: "Small enough to finish in a week" }],
+    who: ["Start with what came up more than once in your user chats"],
+    run: ["Write one line: who it's for, what's annoying, what changes", "Decide how you'll know it worked before you build", "Ship it, then tell the person who asked"],
+    start: "\"You mentioned ___. I changed it. Does it work better now?\"",
+    good: ["It's live, not nearly done", "The person who asked has tried it", "You can say what changed for them"] },
+  evals: { rounds: [
+    { t: "First quality check", topic: "Find out how often your AI is right, and how it goes wrong" }, { t: "Fix one kind of mistake and measure again", topic: "Same questions, before and after" } ],
+    who: ["You, plus one person who knows the right answers"],
+    run: ["Collect 30 real questions people ask", "Write what a good answer must include for each one", "Run them and mark each pass or fail. No maybes.", "Group the fails by cause and count each group"],
+    start: "Start with the mistakes, not the score. Read 10 bad answers before you count anything.",
+    good: ["You can name the biggest type of mistake", "Someone else would mark the answers the same way", "You know what you'd fix first, and why"] }
+};
+const roundOf = (g, n = repsOf(g).length) => GUIDE[g].rounds[n % GUIDE[g].rounds.length];
+const doText = g => g === "mock" ? `30-minute mock: ${roundOf(g).t}` : REP[g].do;
+const howText = g => g === "mock" ? `Pretend it's ${roundOf(g).stage}. Speak from three bullets, never full sentences.` : `This time: ${roundOf(g).t.toLowerCase()}.`;
+const mockMsg = r => `Hey, random favour. Could you do a 30-minute practice interview with me this week? I'm practising for ${r.role}. You'd be the interviewer, and I'll send you the questions, so no prep needed. Would Wednesday or Thursday evening work?`;
+const mockSheet = r => `Thanks for doing this! Here's everything you need.
+
+You're interviewing me for ${r.role}. It's ${r.stage}.
+
+0 to 2 min: say hi, then go straight in
+2 to 20 min: ask these, in any order, and follow up with "why?" or "give me an example"
+${r.ask.map(q => "- " + q).join("\n")}
+20 to 30 min: drop the act and tell me:
+- Would you move me to the next round? Yes or no
+- Where did I lose you?
+- What's the one thing I should fix?
+
+Please don't be nice. If I ramble, cut me off.`;
+const listH = (t, a) => a && a.length ? `<h4>${t}</h4><ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+const sendH = (t, text, key) => `<h4>${t}</h4><p class="sendbox">${esc(text)}</p><button class="btn soft" data-send="${key}">Send or copy</button>`;
+let guideOpen = {};
+function guideHtml(g, where) {
+  const G = GUIDE[g], r = roundOf(g), k = where + g, m = g === "mock";
+  const body = m ? `<p><b>Pretend it's:</b> ${esc(r.stage)}, for ${esc(r.role)}.</p>${listH("Who to ask", r.who)}${sendH("Message to send", mockMsg(r), "msg:mock")}
+      ${listH("How the 30 minutes go", ["2 minutes: say hi, then start as if it's real", "18 minutes: they ask, you answer from three bullets", "10 minutes: feedback, and you write down one thing to fix"])}
+      <h4>Your first words</h4><p>${esc(MOCK_OPEN)}</p>${listH("What they'll ask", r.ask)}<p>${esc(MOCK_BLANK)}</p>${listH("What good looks like", r.good)}
+      <h4>The sheet for your interviewer</h4><p>It has the role, the questions and how to give feedback.</p><button class="btn soft" data-send="sheet:mock">Send or copy the sheet</button>`
+    : `<p><b>This time:</b> ${esc(r.t)}. ${esc(r.topic)}.</p>${listH(g === "ship" ? "Where to look" : "Who with", G.who)}${G.msg ? sendH("Message to send", G.msg, "msg:" + g) : ""}
+      ${listH("How it goes", G.run)}<h4>${g === "evals" ? "Where to start" : "Your first words"}</h4><p>${esc(G.start)}</p>${listH(G.askT, G.ask)}${listH("What good looks like", G.good)}`;
+  return `<details class="guide" data-guide="${k}" ${guideOpen[k] ? "open" : ""}><summary>${where === "h" ? "How to do it" : "Details"}</summary><div>${body}
+      ${G.rounds.length > 1 ? `<p class="small muted">Next time: ${esc(roundOf(g, repsOf(g).length + 1).t)}.</p>` : ""}</div></details>`;
+}
+async function sendText(t) {
+  if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  toast(await copyText(t) ? "Copied" : "Couldn't copy. Press and hold the text instead.");
+}
+function bindGuide() {
+  $$("[data-guide]").forEach(d => d.ontoggle = () => { guideOpen[d.dataset.guide] = d.open; });
+  $$("[data-send]").forEach(b => b.onclick = () => { const [what, g] = b.dataset.send.split(":"), r = roundOf(g); sendText(what === "sheet" ? mockSheet(r) : g === "mock" ? mockMsg(r) : GUIDE[g].msg); });
+}
 // Quiet day? Moments you can create in minutes, by skill. The move of the day gets used inside one.
 const MAKE = {
   q: ["Ask a friend about a decision they're making. Stay three questions deep before you give an opinion.", "Ask a colleague how a process you don't touch really works.", "Ask someone at the gym or a cafe how they got into what they do.", "Call family and ask about a time they changed direction."],
@@ -84,18 +191,18 @@ function scoreTrend() {
 }
 function planStrip() {
   const g = weekThing();
-  return `<button class="surprise planstrip" data-goplan><span>🎯</span><span><b>${g ? esc(REP[g].do) : "This week's thing is done"}</b><small>This week · ${esc(planPhase().t)}</small></span><span class="go">Plan</span></button>`;
+  return `<button class="surprise planstrip" data-goplan><span>🎯</span><span><b>${g ? esc(doText(g)) : "This week's thing is done"}</b><small>This week · ${esc(planPhase().t)}</small></span><span class="go">Plan</span></button>`;
 }
 function planView() {
   const p = planPhase(), g = weekThing();
   const goalRow = x => { const got = phaseReps(p, x), tot = p.goals[x];
     return `<div class="goal ${got >= tot ? "done" : ""}"><div class="row2"><span><b>${got >= tot ? "✓ " : ""}${esc(REP[x].many[0].toUpperCase() + REP[x].many.slice(1))}</b> <span class="mono muted small">${got}/${tot}</span></span><button class="link small" data-rep="${x}">Log one</button></div>
-      <div class="bar" style="--k:var(--accent)"><span style="width:${got / tot * 100}%"></span></div>${repOpen === x ? repForm(x) : ""}</div>`; };
+      <div class="bar" style="--k:var(--accent)"><span style="width:${got / tot * 100}%"></span></div>${repOpen === x ? repForm(x) : ""}${got >= tot || x === g ? "" : guideHtml(x, "r")}</div>`; };
   return `<header><div class="sub">Your plan</div><h1>Plan</h1></header>
   <section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>This week's one thing</span></div>
-    <h2>${g ? esc(REP[g].do) : "Done for this week."}</h2>
-    <p class="small" style="opacity:.85">${g ? esc(REP[g].how) : "Anything else you do is a bonus."}</p>
-    ${g ? `${(() => { const n = lastNote(x => x.g === g); return n ? `<p class="small" style="opacity:.85"><b>Last time:</b> ${esc(n.note)}</p>` : ""; })()}<button class="btn go" data-rep="${g}">I did it</button>` : ""}</section>
+    <h2>${g ? esc(doText(g)) : "Done for this week."}</h2>
+    <p class="small" style="opacity:.85">${g ? esc(howText(g)) : "Anything else you do is a bonus."}</p>
+    ${g ? `${(() => { const n = lastNote(x => x.g === g); return n ? `<p class="small" style="opacity:.85"><b>Last time:</b> ${esc(n.note)}</p>` : ""; })()}<button class="btn go" data-rep="${g}">I did it</button>${guideHtml(g, "h")}` : ""}</section>
   ${focusPanel()}
   <section class="panel phasepanel"><div class="row2"><div><div class="eyebrow">Now · to ${fmtDay(p.e)}</div><h3>${esc(p.t)}</h3></div><b class="mono">${phasePct(p)}%</b></div>
     ${Object.keys(p.goals).map(goalRow).join("")}
@@ -103,11 +210,12 @@ function planView() {
   <section class="panel"><div class="row2"><h3>Reps with real people</h3><b class="mono">${liveN()}</b></div>
     <p class="small muted">${repsOf().filter(r => r.live).length} in practice, ${moveLogs().filter(h => h.r === "used").length} in real life.</p></section>
   <section class="panel"><h3>The road</h3><div>${PLAN.map(x => { const cur = x.id === p.id, past = x.e < p.s;
-    return `<div class="road ${cur ? "cur" : past ? "past" : ""}"><i></i><span><b>${esc(x.t)}</b><small>${fmtDay(x.s)} to ${fmtDay(x.e)}${x.note ? " · " + esc(x.note) : ""}</small></span>${cur || past ? `<span class="mono small">${phasePct(x)}%</span>` : ""}</div>`; }).join("")}</div></section>
+    return `<div class="road ${cur ? "cur" : past ? "past" : ""}"><i></i><span><b>${esc(x.t)}</b><small>${fmtDay(x.s)} to ${fmtDay(x.e)}${x.note ? " · " + esc(x.note) : ""}</small></span>${cur || past ? `<span class="mono small">${phasePct(x)}%</span>` : ""}</div>${cur || past ? "" : `<details class="guide roadd" data-guide="p${x.id}" ${guideOpen["p" + x.id] ? "open" : ""}><summary>What's in it</summary><div><ul>${Object.keys(x.goals).map(k => `<li><b>${x.goals[k]} ${esc(x.goals[k] === 1 ? REP[k].one.toLowerCase() : REP[k].many)}.</b> ${k === "mock" ? "One every two weeks, to stay warm." : esc(GUIDE[k].rounds.map(r => r.t).join(", ")) + "."}</li>`).join("")}</ul></div></details>`}`; }).join("")}</div></section>
   ${repsOf().length ? `<section class="panel"><h3>Recent reps</h3><div>${repsOf().slice().sort((a, b) => b.at - a.at).slice(0, 5).map(r => `<div class="noterow row2"><span class="small">${fmtDay(r.d)} · ${esc(REP[r.g] ? REP[r.g].one : r.g)}</span><button class="link small" data-reprm="${esc(r.u)}">Remove</button></div>`).join("")}</div></section>` : ""}`;
 }
 function openRep(g) { repOpen = g; repDraft = { live: !!REP[g].live, o: "", note: "" }; render(); const el = $(".repform"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }
 function bindPlan() {
+  bindGuide();
   const keepNote = () => { const n = $("#repNote"); if (n && repDraft) repDraft.note = n.value; };
   const redraw = () => { keepNote(); const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-rep]").forEach(b => b.onclick = () => openRep(b.dataset.rep));
