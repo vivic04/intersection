@@ -81,11 +81,11 @@ const Tree = (() => {
           if (bs > 0) {
             const fx = px + Math.cos(la) * (twig + 13), fy = py + Math.sin(la) * (twig + 13);
             ctx.save(); ctx.translate(fx, fy); ctx.scale(bs, bs);
-            ctx.fillStyle = col("surface");
-            for (let q = 0; q < 5; q++) { ctx.beginPath(); ctx.arc(Math.cos(q * 1.2566) * 3.6, Math.sin(q * 1.2566) * 3.6, 3, 0, Math.PI * 2); ctx.fill(); }
-            ctx.strokeStyle = col(k); ctx.lineWidth = 1;
-            for (let q = 0; q < 5; q++) { ctx.beginPath(); ctx.arc(Math.cos(q * 1.2566) * 3.6, Math.sin(q * 1.2566) * 3.6, 3, 0, Math.PI * 2); ctx.stroke(); }
-            ctx.fillStyle = col("e"); ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fill();
+            // Five solid petals in the skill's colour, a pale centre
+            ctx.scale(0.8, 0.8); ctx.fillStyle = col(k); ctx.strokeStyle = col("surface"); ctx.lineWidth = 1.2;
+            for (let q = 0; q < 5; q++) { ctx.save(); ctx.rotate(q * 1.2566); ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-6.4, -3, -6.6, -11, 0, -13); ctx.bezierCurveTo(6.6, -11, 6.4, -3, 0, 0); ctx.fill(); ctx.stroke(); ctx.restore(); }
+            ctx.fillStyle = "#FBEBC0"; ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#D99A3D"; ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
           }
         }

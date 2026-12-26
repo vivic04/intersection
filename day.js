@@ -1,0 +1,360 @@
+/* ============ The daily loop (v43) ============ */
+// Morning play, a one-minute take, one move for real at midday, a ten-second check-in at night, a letter on Sunday.
+// Everything here is ADDED to the saved state (S.days, S.takes, S.stories, S.letters). Nothing older is rewritten.
+const FULLSCREEN = ["take", "midday", "night", "letter", "judge"];
+const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
+
+/* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
+const FACE = {
+  sharp: [7.5, "M63 85 Q75 100 87 85"], good: [6.5, "M65 86 Q75 95 85 86"], ok: [5.5, "M67 88 Q75 92 83 88"],
+  sleepy: [1.4, "M70 89 Q75 92 80 89"], soft: [5, "M68 89 Q75 92 82 89"], low: [4.6, "M67 91 Q75 87 83 91"]
+};
+function growth(k) {
+  const all = IX.lib.filter(t => t.sk === k), got = all.filter(t => S.learned[t.id]), mas = got.filter(t => isMastered(S.mem[t.id]));
+  return { got: got.length, all: all.length, f: all.length ? got.length / all.length : 0, bloom: got.length === all.length && mas.length >= all.length * .6 };
+}
+function flowerSvg(x, y, s) {
+  return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g fill="#FFF6DF" stroke="var(--bg)" stroke-width="1">${[0, 1, 2, 3, 4].map(a => `<path d="M0 0C-6.4 -3 -6.6 -11 0 -13C6.6 -11 6.4 -3 0 0Z" transform="rotate(${a * 72})"/>`).join("")}</g><circle r="3.4" fill="var(--e)"/></g>`;
+}
+let petSpin = 0;
+function pet(mood = "good", size = 88, tap = false) {
+  const [ey, mo] = FACE[mood] || FACE.good;
+  let petals = "", flowers = "";
+  ORDER.forEach((k, i) => {
+    const g = growth(k); if (!g.got) return;
+    const a = -Math.PI / 2 + i * Math.PI / 3, e = Math.sqrt(g.f), r = 12 + 18 * e, d = 33 + 3 * e;
+    petals += `<circle cx="${(75 + Math.cos(a) * d).toFixed(1)}" cy="${(75 + Math.sin(a) * d).toFixed(1)}" r="${r.toFixed(1)}" fill="var(--${k})" fill-opacity="${(.55 + .35 * e).toFixed(2)}"/>`;
+    if (g.bloom) flowers += flowerSvg(75 + Math.cos(a) * 54, 75 + Math.sin(a) * 54, .8);
+  });
+  const svg = `<svg class="pet" width="${size}" height="${size}" viewBox="0 0 150 150" aria-hidden="true"><g class="petals" style="transform:rotate(${petSpin * 60}deg)">${petals}${flowers}</g><circle cx="75" cy="75" r="33" fill="#E9ECF2"/><g class="eyes"><ellipse cx="64" cy="73" rx="4.6" ry="${ey}" fill="#10131A"/><ellipse cx="86" cy="73" rx="4.6" ry="${ey}" fill="#10131A"/></g><path d="${mo}" fill="none" stroke="#10131A" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+  return tap ? `<button class="petbtn" data-pet aria-label="Say hi">${svg}</button>` : svg;
+}
+const PET_SAYS = ["Hey. That tickles.", "Wheee.", "I'm a flower. What's your excuse?", "Again.", "You could be practising right now.", "Dizzy. Worth it."];
+function bindPet() {
+  const p = $("[data-pet]"); if (!p) return;
+  p.onclick = () => { petSpin++; const g = p.querySelector(".petals"); if (g) g.style.transform = `rotate(${petSpin * 60}deg)`; if (petSpin % 3 === 0) toast(PET_SAYS[(petSpin / 3 - 1) % PET_SAYS.length]); };
+}
+
+/* ---- How you are today: sets how hard the play is. The week's skill never changes. ---- */
+const MOODS = ["Sharp", "Normal", "Tired", "Rough"];
+const dayOf = d => (S.days || {})[d] || {};
+const setDay = (d, patch) => { S.days = S.days || {}; S.days[d] = Object.assign({}, S.days[d], patch); save(); syncSoon(); };
+const isRest = d => !!dayOf(d).rest;
+const nightDay = () => new Date().getHours() < 4 ? addDays(today(), -1) : today(); // a check-in after midnight belongs to the day before
+const nightsBack = n => Array.from({ length: n }, (_, i) => dayOf(addDays(today(), -i - (dayOf(today()).n ? 0 : 1))).n);
+const lowRun = () => { const a = nightsBack(3); return a.every(x => x && x <= 2); };
+function moodItem(m) {
+  const fs = focusSkill();
+  if (m === 0) { // Sharp: a situation that mixes skills, if one is open to you
+    const c = QUEUE.find(q => q.type === "challenge" && qAvail(q) && (!fs || CH(q.id).sk.includes(fs)) && CH(q.id).sk.every(k => skLearned(k) > 0));
+    if (c) return c;
+  }
+  if (m === 2) { // Tired: two quick questions you've seen before
+    const ids = Object.keys(S.reviews).filter(id => T(id) && S.learned[id]), rank = id => (T(id).sk === fs ? 0 : 1) + dayHash(today() + id) % 100 / 100;
+    const revs = ids.sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+    if (revs.length) return { type: "light", id: revs[0], revs };
+  }
+  return nextItem();
+}
+function finishLight() {
+  const d = today(), it = sess.item;
+  S.log[d] = (S.log[d] || 0) + 1;
+  S.history.push({ d, type: "light", id: it.id, xp: sess.gained, score: null, kind: sess.kind, at: Date.now(), u: uid() });
+  S.xp = deriveXP(); sess.finished = true; syncSoon();
+}
+const daySince = () => { const ks = Object.keys(S.log).sort(); return ks.length ? dayGap(ks[ks.length - 1], today()) : 0; };
+
+function todayView() {
+  const now = new Date(), hr = now.getHours(), d = today(), day = dayOf(d), m = day.m;
+  const done = !!S.log[d], resume = S.cur && S.cur.date === d && !S.cur.finished ? S.cur : null;
+  const item = resume ? resume.item : moodItem(m), sks = itemSkills(item), fs = focusSkill(), k = fs || sks[0];
+  const away = daySince();
+  const hello = done && !resume && m !== 3 ? "Look at you go" : m === 0 ? "Look who's sharp" : m === 2 ? "Oof. Long night?" : m === 3 ? "Go easy today" : away >= 3 ? "Oh hey, you're back" : hr < 12 ? "Morning, you" : hr < 17 ? "Hey, you" : "Evening, you";
+  const face = done && !resume && m !== 3 ? "sharp" : m != null ? ["sharp", "good", "sleepy", "soft"][m] : away >= 3 ? "sleepy" : "good";
+  const focusDay = fs && S.focus ? Math.min(FOCUS_DAYS, dayGap(S.focus.start, d) + 1) : 0;
+  const label = fs ? `${SKW[fs]} week, day ${focusDay}` : SKW[k];
+  const rest = m === 3 && !done && !resume;
+  let hero;
+  if (rest) hero = `<div class="dhtop"><i></i><span>${label.split(",")[0]} can wait</span></div><h2>Message someone you like and make a plan</h2><p>A person will help more than a lesson would.${day.rest ? "" : " Your streak is safe."}</p>
+      ${day.rest ? `<p><b>Good. That's today done.</b></p>` : `<button class="btn go" data-rest>I'll text someone</button>`}<button class="link" data-anyway>Do a play anyway</button>`;
+  else if (done && !resume) { const nx = nextItem(); hero = `<div class="dhtop"><i></i><span>${label}</span></div><h2>Today's play is done</h2><p>Next up: ${esc(itemTitle(nx))}.</p>
+      <button class="btn go" data-bonus>One more? Show-off.</button>${nx.redo && pathNext() >= 0 ? `<button class="link" data-newtopic="bonus">Learn a new topic instead</button>` : ""}`; }
+  else {
+    const n = lastNote(x => x.id === item.id), mins = item.type === "light" ? "2 min" : item.type === "test" ? "15 min" : item.type === "challenge" ? "8 min" : "5 min";
+    const why = item.type === "light" ? "The hard one can wait until tomorrow." : n ? `Last time you noted: “${n.note}”` : m === 0 && item.type === "challenge" ? "You're sharp, so this one mixes skills." : item.redo ? "You've met this one before. New situation, same move." : (nextUpInfo() || {}).tip && !resume && m == null ? nextUpInfo().tip : "One idea, one quick check, one go at it.";
+    const cross = !resume && item.type !== "light" && !sks.includes(k);
+    hero = `<div class="dhtop"><i></i><span>${label}</span><em>${mins}</em></div><h2>${item.type === "light" ? "Easy mode: two questions you already know" : esc(itemTitle(item))}</h2><p>${esc(why)}</p>
+      <p class="dhmeta">${resume ? "Saved where you left off" : item.type === "light" ? "Counts for your streak" : itemLabel(item)}${cross ? " · " + sks.map(s => SK[s].name).join(" + ") : ""}</p>
+      <button class="btn go" data-start>${resume ? "Carry on" : m === 0 ? "Bring it on" : m === 2 ? "Fine, two minutes" : "Let's go"}</button>
+      ${!resume && item.redo && pathNext() >= 0 ? `<button class="link" data-newtopic="daily">Learn a new topic instead</button>` : ""}`;
+  }
+  const tk = (S.takes || []).some(t => t.d === d && !t.gone), mv = loggedToday(), nt = day.n;
+  const row = (go, when, what, dn, t) => `<button class="later ${dn ? "done" : ""}" data-go="${go}"><span>${when}</span><b>${what}</b><em>${dn ? "Done ✓" : t}</em></button>`;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  const wk = weekStart(), change = (S.letters || {})[wk];
+  return `<header class="dayhead"><div><div class="sub">${now.toLocaleDateString(undefined, { weekday: "long" })} · ${streak()}-day streak</div><h1>${hello}</h1></div>${pet(face, 92, true)}</header>
+  ${syncBroken() ? `<button class="surprise warn" data-tab="settings"><span>☁️</span><span><b>Your backup stopped</b><small>GitHub rejected the key. Tap to reconnect.</small></span><span class="go">Fix</span></button>` : ""}
+  <div class="moods" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${l}</button>`).join("")}</div>
+  <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
+  ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
+  ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
+  ${replayStrip()}${surpriseStrip()}
+  <section class="laters"><h3>Later today</h3>
+    ${row("take", "Any time", "Give your take", tk, "1 min")}
+    ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
+    ${row("night", "Night", "One-tap check-in", !!nt, "10 sec")}</section>
+  ${planStrip()}
+  ${change && change.y ? `<p class="small muted">This week's change: ${esc(change.c)}</p>` : ""}
+  ${!isStandalone() && ios ? `<div class="install"><b>Install on your iPhone</b><p class="small muted">In Safari, tap Share, then "Add to Home Screen".</p></div>` : ""}`;
+}
+function go(v) { view = v; if (v === "take") takeDraft = null; if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
+function bindDay() {
+  bindPet();
+  $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  $$("[data-mood]").forEach(b => b.onclick = () => { const i = +b.dataset.mood; petSpin++; setDay(today(), { m: dayOf(today()).m === i ? null : i, mAt: Date.now() }); const y = scrollY; render(); scrollTo(0, y); });
+  const r = $("[data-rest]"); if (r) r.onclick = () => { setDay(today(), { rest: true, mAt: Date.now() }); render(); toast("Good call."); };
+  const a = $("[data-anyway]"); if (a) a.onclick = () => { setDay(today(), { m: 2, mAt: Date.now() }); render(); };
+}
+const closeBar = (to = "today", label = "Close") => `<button class="link closebar" data-go="${to}">${label}</button>`;
+
+/* ---- A take: say what you think and how sure you are. It comes back later so you learn how good your calls are. ---- */
+// [question, days until it's checked]. 0 = an opinion, asked again in 60 days to see if you've changed your mind.
+const TAKES = [
+  ["Will most banks let AI agents act without a human sign-off by the end of 2027?", 370], ["Will you do at least three live mocks in the next 30 days?", 30],
+  ["Is a great demo worth more than a great document?", 0], ["Will an AI model you use every day be replaced by a better one within 60 days?", 60],
+  ["Should every team have to measure its AI before launching it?", 0], ["Will you practise on at least five of the next seven days?", 7],
+  ["Would you rather ship something rough this week than something polished next month?", 0], ["Will your phone screen time be lower next week than this week?", 7],
+  ["Is most work that could be automated not worth doing in the first place?", 0], ["Will someone ask you \"what do you think?\" at work in the next seven days?", 7],
+  ["Is specialising a better bet than being a generalist right now?", 0], ["Will chat still be the main way people use AI in a year?", 365],
+  ["Should you tell people when AI helped you write something?", 0], ["Will you use a move from this app with a real person three times in the next two weeks?", 14],
+  ["Is it better to be early and wrong than late and right?", 0], ["Will your average play score be higher in 30 days than it is today?", 30],
+  ["Do most meetings need a decision to be worth having?", 0], ["Will a new AI company become a household name within six months?", 180],
+  ["Is an AI answer that's right 95% of the time good enough for a bank?", 0], ["Will you go to the gym at least four times in the next seven days?", 7],
+  ["Should a product say no to its loudest users?", 0], ["Will you finish something you've been putting off within seven days?", 7],
+  ["Is remote work worse for people early in their career?", 0], ["Will most of the apps on your phone have an AI assistant in them within a year?", 365],
+  ["Is it a mistake to launch without knowing how you'll measure success?", 0], ["Will your next presentation go better than you expect?", 30],
+  ["Do people buy because of features?", 0], ["Will you talk to someone new this week for more than five minutes?", 7],
+  ["Is a small loyal audience better than a big casual one?", 0], ["Will you still like this week's biggest decision in 30 days?", 30],
+  ["Should companies build their own AI tools rather than buy them?", 0], ["Will voice replace typing for most of what you ask AI within a year?", 365],
+  ["Is taste harder to learn than coding?", 0], ["Will you sleep seven hours or more on at least five of the next seven nights?", 7],
+  ["Is it better to manage people or to own a product?", 0], ["Will an AI tool save you at least two hours in the next seven days?", 7],
+  ["Should you always give your opinion before you hear your manager's?", 0], ["Will you have told five work stories out loud within 30 days?", 30],
+  ["Are most dashboards never used after the first month?", 0], ["Will the biggest AI story of the week be forgotten in 30 days?", 30],
+  ["Is being liked more useful than being right at work?", 0], ["Will you ship one fix to something you've built in the next 14 days?", 14]
+];
+let takeDraft = null;
+const takesLive = () => (S.takes || []).filter(t => !t.gone);
+function pickTake(skip = 0) {
+  const used = new Set(takesLive().map(t => t.q)), pool = TAKES.filter(t => !used.has(t[0])), a = pool.length ? pool : TAKES;
+  return a[(dayHash("take" + today()) + skip) % a.length];
+}
+function takeView() {
+  const done = takesLive().find(t => t.d === today());
+  if (!takeDraft) takeDraft = { skip: 0, own: false, q: "", days: 30, a: null, sure: 70, why: "", saved: null };
+  const D = takeDraft;
+  if (D.saved) { const t = D.saved; return `${closeBar()}<div class="petmid">${pet("sharp", 132, true)}</div>
+    <section class="panel"><b class="big2">Locked in: ${t.a}, ${t.sure}% sure</b><p>No take-backs. ${t.op ? `I'll ask again around ${fmtDay(t.check)} and see if you still agree with yourself.` : `I'll ask on ${fmtDay(t.check)} and we'll see who was right.`}</p></section>
+    <p class="muted">Next time someone asks "What do you think?", you're already armed.</p><button class="btn go wide" data-go="today">Done</button>`; }
+  const t = pickTake(D.skip);
+  return `${closeBar()}<header><div class="sub">Hot take, 1 minute</div>${D.own ? `<h1>What's your call?</h1>` : `<h1>${esc(t[0])}</h1>`}</header>
+  ${done ? `<p class="small muted">You've given one today. More is fine.</p>` : ""}
+  ${D.own ? `<textarea id="tkQ" rows="2" aria-label="Your prediction, as a yes or no question" placeholder="A yes or no question. Something from a podcast, work or life.">${esc(D.q)}</textarea>
+    <div class="field"><label for="tkDays">Check it in</label><select id="tkDays">${[[7, "A week"], [30, "A month"], [90, "Three months"], [365, "A year"]].map(([n, l]) => `<option value="${n}" ${D.days === n ? "selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
+  <div class="yn" role="group" aria-label="Your answer">${["Yes", "No"].map(x => `<button data-tka="${x}" aria-pressed="${D.a === x}" class="${D.a === x ? "on" : ""}">${x}</button>`).join("")}</div>
+  <div><div class="row2"><b>How sure are you?</b><span class="sure" id="tkSure">${D.sure}%</span></div>
+    <input type="range" id="tkR" min="50" max="100" step="5" value="${D.sure}" aria-label="How sure are you"><div class="row2 small muted"><span>Coin flip</span><span>Certain</span></div></div>
+  <div class="field"><label for="tkWhy">Say why in 30 seconds</label><textarea id="tkWhy" rows="3" placeholder="Tap the mic on your keyboard and talk. Umms are free.">${esc(D.why)}</textarea></div>
+  <button class="btn go wide" data-tksave ${D.a ? "" : "disabled"}>Save my take</button>
+  <div class="row2">${D.own ? `<button class="link" data-tkown>Give me a question instead</button>` : `<button class="link" data-tkskip>Another question</button><button class="link" data-tkown>Use my own</button>`}</div>`;
+}
+function bindTake() {
+  bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  const D = takeDraft; if (!D || D.saved) return;
+  const keep = () => { const w = $("#tkWhy"), q = $("#tkQ"), n = $("#tkDays"); if (w) D.why = w.value; if (q) D.q = q.value; if (n) D.days = +n.value; };
+  const again = () => { keep(); const y = scrollY; render(); scrollTo(0, y); };
+  $$("[data-tka]").forEach(b => b.onclick = () => { D.a = b.dataset.tka; again(); });
+  const r = $("#tkR"); r.oninput = () => { D.sure = +r.value; $("#tkSure").textContent = D.sure + "%"; };
+  const sk = $("[data-tkskip]"); if (sk) sk.onclick = () => { D.skip++; D.a = null; again(); };
+  $("[data-tkown]").onclick = () => { keep(); D.own = !D.own; D.a = null; again(); };
+  $("[data-tksave]").onclick = () => {
+    keep(); const b = pickTake(D.skip), q = D.own ? D.q.trim() : b[0];
+    if (!q) return toast("Write your question first");
+    const op = !D.own && !b[1], t = { u: uid(), d: today(), q, a: D.a, sure: D.sure, why: D.why.trim(), op, check: addDays(today(), D.own ? D.days : b[1] || 60), res: null, at: Date.now(), mt: Date.now() };
+    S.takes = S.takes || []; S.takes.push(t); D.saved = t; petSpin += 2; save(); syncSoon(); render(); scrollTo(0, 0);
+  };
+}
+
+/* ---- Your judgment ---- */
+const callsDue = () => takesLive().filter(t => !t.res && t.check <= today()).sort((a, b) => a.check > b.check ? 1 : -1);
+let judged = null;
+function judgeView() {
+  const due = callsDue(), t = due[0], res = takesLive().filter(x => x.res === "right" || x.res === "wrong");
+  const B = [["50 to 60%", 50, 60], ["65 to 80%", 65, 80], ["85% or more", 85, 100]].map(([l, a, b]) => { const xs = res.filter(x => x.sure >= a && x.sure <= b); return { l, n: xs.length, hit: xs.length ? Math.round(xs.filter(x => x.res === "right").length / xs.length * 100) : 0, said: xs.length ? Math.round(xs.reduce((s, x) => s + x.sure, 0) / xs.length) : (a + b) / 2 }; });
+  const hit = res.length ? res.filter(x => x.res === "right").length / res.length * 100 : 0, said = res.length ? res.reduce((s, x) => s + x.sure, 0) / res.length : 0, gap = Math.round(said - hit);
+  const next = takesLive().filter(x => !x.res && x.check > today()).sort((a, b) => a.check > b.check ? 1 : -1).slice(0, 6);
+  return `${closeBar("progress", "Back")}<header><div class="sub">Your judgment</div><h1>Were you right, though?</h1></header>
+  ${t ? `<section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>Ready to check</span>${due.length > 1 ? `<em>${due.length - 1} more</em>` : ""}</div><h2>${esc(t.q)}</h2><p>You said ${t.a}, ${t.sure}% sure.${t.why ? ` “${esc(t.why)}”` : ""}</p>
+    <div class="tri">${t.op ? `<button data-res="same">Still ${t.a}</button><button data-res="changed">Changed my mind</button>` : `<button data-res="right">I was right</button><button data-res="wrong">I was wrong</button><button class="ghost" data-res="early">Too early</button>`}</div></section>`
+    : judged ? `<section class="panel"><b class="big2">${{ right: "Called it.", wrong: "Useful miss.", same: "Consistent.", changed: "Good. That's what thinking is for.", early: "No problem. I'll ask again." }[judged]}</b></section>` : ""}
+  <section class="panel"><h3>When you say you're sure, are you?</h3>${res.length ? B.map(b => `<div class="cal"><span>${b.l}</span><div class="calb"><i style="width:${b.hit}%"></i>${b.n ? `<u style="left:${b.said}%"></u>` : ""}</div><b>${b.n ? b.hit + "%" : "–"}</b></div>`).join("") + `<p>${res.length < 10 ? `${res.length} checked so far. It means more after 10.` : gap > 8 ? `You're right less often than you expect. Shave about ${gap} points off.` : gap < -8 ? "You're right more often than you think. Back yourself." : "Your confidence matches reality. That's rare."}</p><p class="small muted">The bar is how often you were right. The line is what you predicted.</p>` : `<p class="small muted">Shows up once your first call has been checked.</p>`}</section>
+  <section class="panel"><h3>Coming up</h3>${next.length ? next.map(x => `<div class="noterow row2"><span>${esc(x.q)}<small> ${fmtDay(x.check)}</small></span><b style="white-space:nowrap">${x.a} ${x.sure}%</b></div>`).join("") : `<p class="small muted">No open calls. Give a take and it lands here.</p>`}</section>
+  <button class="btn soft wide" data-go="take">Give a take</button>`;
+}
+function bindJudge() {
+  $$("[data-go]").forEach(b => b.onclick = () => { judged = null; go(b.dataset.go); });
+  $$("[data-res]").forEach(b => b.onclick = () => { const t = callsDue()[0], r = b.dataset.res; if (!t) return; judged = r; if (r === "early") t.check = addDays(today(), 14); else { t.res = r; t.resD = today(); } t.mt = Date.now(); save(); syncSoon(); render(); });
+}
+
+/* ---- Midday: use one move with a real person, or make a moment ---- */
+function middayView() {
+  const mv = currentMove(), sk = focusSkill() || (mv ? T(mv.id).sk : "q"), lg = loggedToday();
+  return `${closeBar()}<header class="dayhead"><div><div class="sub">Midday</div><h1>${lg && lg.r === "used" ? "Look at you, out in the world" : "Too quiet? Let's cause something."}</h1></div>${pet(lg && lg.r === "used" ? "sharp" : "good", 84, true)}</header>
+  ${lg && lg.r ? "" : `<section class="panel idea" style="--k:var(--${sk})"><div class="skl">${SKW[sk]}, for real</div><p class="ideat">${esc(makePrompt(sk))}</p><button class="roll" data-makeother><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 15.5h.01M12 12h.01M15.5 8.5h.01M8.5 15.5h.01" stroke-width="3" stroke-linecap="round"/></svg>Roll again</button></section>`}
+  ${movePanel()}
+  <button class="btn soft wide" data-go="today">${lg && lg.r ? "Done" : "Back to today"}</button>`;
+}
+function bindMidday() { bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); bindMoves(); bindPlanToday(); }
+
+/* ---- Night: one number and a tag or two ---- */
+const TAGS = ["Quiet day", "Saw friends", "Family", "Gym", "Presented", "Built something", "Late night", "Alone a lot"];
+let nightDraft = null;
+function nightView() {
+  const d = nightDay(), x = dayOf(d);
+  if (!nightDraft) nightDraft = { n: x.n || 0, tags: (x.tags || []).slice() };
+  const D = nightDraft, mv = loggedToday(), needMove = d === today() && S.move && !(mv && mv.r);
+  const next = !D.n ? "Pick a number and I'll plan around it." : D.n <= 2 ? "Thanks for telling me. Tomorrow starts light." : D.n === 3 ? "Your usual five minutes." : "Sleep well and pick Sharp. I've got a hard one for you.";
+  return `${closeBar()}<header class="dayhead"><div><div class="sub">${d === today() ? "Tonight" : "Yesterday"}</div><h1>How was today?</h1></div>${pet(D.n ? ["low", "soft", "ok", "good", "sharp"][D.n - 1] : "good", 92, true)}</header>
+  <div><div class="nights" role="group" aria-label="How was today, 1 to 5">${[1, 2, 3, 4, 5].map(i => `<button data-n="${i}" aria-pressed="${D.n === i}" class="${D.n === i ? "on" : ""}" style="height:${64 + (i - 1) * 19}px">${i}</button>`).join("")}</div><div class="row2 muted small" style="margin-top:8px"><span>Rough</span><span>Great</span></div></div>
+  <div><b>What was in it?</b><div class="rpchips">${TAGS.map((t, i) => `<button data-tag="${i}" aria-pressed="${D.tags.includes(t)}" class="${D.tags.includes(t) ? "on" : ""}">${t}</button>`).join("")}</div></div>
+  ${needMove ? `<div><b>Did you use today's move?</b><p class="small muted">${esc(T(S.move.id) ? T(S.move.id).t : "")}</p><div class="rpchips"><button data-mvlog="used">Used it</button><button data-mvlog="missed">Missed the moment</button><button data-mvlog="none">No chance</button></div></div>` : ""}
+  <section class="panel"><b>Tomorrow</b><p>${next}</p></section>
+  <button class="btn go wide" data-nsave ${D.n ? "" : "disabled"}>Good night</button>`;
+}
+function bindNight() {
+  bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  const D = nightDraft, again = () => { const y = scrollY; render(); scrollTo(0, y); };
+  $$("[data-n]").forEach(b => b.onclick = () => { D.n = +b.dataset.n; again(); });
+  $$("[data-tag]").forEach(b => b.onclick = () => { const t = TAGS[+b.dataset.tag]; D.tags = D.tags.includes(t) ? D.tags.filter(x => x !== t) : D.tags.concat(t); again(); });
+  bindMoves();
+  $("[data-nsave]").onclick = () => { setDay(nightDay(), { n: D.n, tags: D.tags, nAt: Date.now() }); go("today"); toast(D.n <= 2 ? "Thanks for telling me. Sleep well." : "Good night."); };
+}
+
+/* ---- Sunday letter ---- */
+const letterWeek = () => { const wd = new Date().getDay(); return wd === 1 ? addDays(weekStart(), -7) : weekStart(); };
+const letterReady = () => { const wd = new Date().getDay(); return (wd === 0 || wd === 1) && !(S.letters || {})[addDays(letterWeek(), 7)]; };
+function letterData() {
+  const ws = letterWeek(), ds = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter(d => d <= today()), inW = d => ds.includes(d);
+  const played = ds.filter(d => S.log[d]), missed = ds.filter(d => !S.log[d] && !isRest(d) && d !== today()), nights = ds.map(d => dayOf(d).n).filter(Boolean);
+  const best = S.history.filter(h => inW(h.d) && h.score >= 4 && (T(h.id) || CH(h.id))).sort((a, b) => b.score - a.score)[0], low = S.history.filter(h => inW(h.d) && h.score > 0 && h.score <= 2 && (T(h.id) || CH(h.id)))[0];
+  const used = moveLogs().filter(h => inW(h.d) && h.r === "used").length, reps = repsOf(null, ds[0], ds[ds.length - 1]), wd = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" });
+  const title = h => itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id }), avg = nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : 0;
+  const call = takesLive().filter(t => t.resD && inW(t.resD) && !t.op).pop(), open = takesLive().filter(t => inW(t.d)).pop();
+  const g = weekThing();
+  return {
+    ws, head: played.length >= 5 ? "Well, that was a week" : played.length >= 2 ? "A decent week" : "A quiet one",
+    intro: `You practised on ${played.length} ${played.length === 1 ? "day" : "days"}${reps.length ? `, logged ${reps.length} rep${reps.length > 1 ? "s" : ""}` : ""}${used ? ` and used a move for real ${used === 1 ? "once" : used + " times"}` : ""}.${avg ? ` Your days averaged ${avg.toFixed(1)} out of 5.` : ""}`,
+    good: best ? `${title(best)}. You scored ${best.score} out of 5 on ${wd(best.d)}.` : used ? "You used what you practised on a real person. That's the whole point." : played.length ? `You showed up ${played.length === 1 ? "once" : played.length + " times"}. That counts.` : "You're reading this, so you're not out.",
+    bad: missed.length ? `No play on ${missed.map(wd).join(", ").replace(/, ([^,]*)$/, " or $1")}.` : low ? `${title(low)} was hard. It'll come back in a new situation.` : used ? "Honestly? Not much." : "No moves used on a real person.",
+    call: call ? `You were ${call.sure}% sure: ${call.q} You said ${call.a}, and you were ${call.res}.` : open ? `${open.q} You said ${open.a}, ${open.sure}% sure. I'll check on ${fmtDay(open.check)}.` : "",
+    change: missed.length >= 3 ? "Do the play before you leave the house. The two-minute one counts." : !used ? "Use one move on a real person by Wednesday." : g === "mock" ? "Book a live mock before Thursday." : "Pick Sharp once this week and take the hard one."
+  };
+}
+function letterView() {
+  const L = letterData(), key = addDays(L.ws, 7), box = (t, x) => x ? `<section class="panel"><h3>${t}</h3><p>${esc(x)}</p></section>` : "";
+  return `${closeBar()}<header class="dayhead"><div><div class="sub">Sunday letter</div><h1>${L.head}</h1></div>${pet("good", 84, true)}</header><p class="lead">${esc(L.intro)}</p>
+  ${box("What worked", L.good)}${box("What didn't", L.bad)}${box("A call you made", L.call)}
+  <section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>One change for next week</span></div><h2>${esc(L.change)}</h2><button class="btn go" data-let="1">Do it</button><button class="link" data-let="0">Leave it</button></section>`;
+}
+function bindLetter() {
+  bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  $$("[data-let]").forEach(b => b.onclick = () => { const L = letterData(); S.letters = S.letters || {}; S.letters[addDays(L.ws, 7)] = { c: L.change, y: b.dataset.let === "1", at: Date.now() }; save(); syncSoon(); go("today"); toast(b.dataset.let === "1" ? "Deal." : "Fair enough."); });
+}
+
+/* ---- You: the tree, headspace, patterns, judgment ---- */
+let youMore = false;
+function noticed() {
+  const out = [], ds = Object.entries(S.days || {}), rated = ds.filter(([, x]) => x.n), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  for (const t of TAGS) { const a = rated.filter(([, x]) => (x.tags || []).includes(t)).map(([, x]) => x.n), b = rated.filter(([, x]) => !(x.tags || []).includes(t)).map(([, x]) => x.n);
+    if (a.length >= 5 && b.length >= 5 && Math.abs(mean(a) - mean(b)) >= .5) out.push({ t: `Days tagged "${t}" are rated ${mean(a) > mean(b) ? "higher" : "lower"}`, n: Math.min(a.length, b.length), g: Math.abs(mean(a) - mean(b)) }); }
+  const by = i => S.history.filter(h => h.score > 0 && h.kind !== "practice" && dayOf(h.d).m === i).map(h => h.score);
+  const sh = by(0).concat(by(1)), ti = by(2).concat(by(3));
+  if (sh.length >= 5 && ti.length >= 5 && Math.abs(mean(sh) - mean(ti)) >= .3) out.push({ t: `You score ${mean(sh) > mean(ti) ? "higher" : "lower"} on days you feel fresh`, n: Math.min(sh.length, ti.length), g: Math.abs(mean(sh) - mean(ti)) });
+  return out.sort((a, b) => b.g - a.g).slice(0, 4);
+}
+function youTop() {
+  const wk = Math.max(1, Math.ceil(dayGap(S.started || Object.keys(S.log).sort()[0] || today(), today()) / 7)), pats = noticed(), due = callsDue().length, tl = takesLive();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)), blooms = ORDER.filter(k => growth(k).bloom).length, started = ORDER.filter(k => growth(k).got).length;
+  return `<header class="dayhead"><div><div class="sub">After ${wk} week${wk > 1 ? "s" : ""}</div><h1>Look at you go</h1></div>${pet("sharp", 92, true)}</header>
+  <section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
+    <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>
+  <section class="panel"><div class="row2"><h3>Your six petals</h3><span class="small muted">${blooms ? `${blooms} in flower` : `${started} of 6 growing`}</span></div>
+    <div class="ledger">${ORDER.map(k => { const g = growth(k); return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv">${g.bloom ? "In flower" : `${g.got} of ${g.all} learned`}</span><span class="bar"><span style="width:${Math.round(g.f * 100)}%"></span></span></button>`; }).join("")}</div>
+    <p class="small muted">A petal flowers when you've learned all of a skill and mastered most of it.</p></section>
+  ${scoreTrend()}
+  <section class="panel"><h3>Headspace this week</h3>${days.some(d => dayOf(d).n) ? `<div class="hs">${days.map(d => { const n = dayOf(d).n || 0; return `<div><i class="${n >= 3 ? "hi" : ""}" style="height:${n ? 12 + n * 10 : 4}px"></i><small>${new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "narrow" })}</small></div>`; }).join("")}</div>` : `<p class="small muted">Shows up after your first night check-in.</p>`}</section>
+  <section class="panel"><h3>What the app has noticed</h3>${pats.length ? pats.map(p => `<div class="noterow"><p><b>${esc(p.t)}</b></p><small>${p.n >= 20 ? "Strong" : p.n >= 10 ? "Likely" : "Early sign"}, ${p.n} days</small></div>`).join("") : `<p class="small muted">Patterns show up after about two weeks of check-ins.</p>`}</section>
+  <button class="surprise" data-go="judge"><span>🎯</span><span><b>Your judgment</b><small>${tl.length} call${tl.length === 1 ? "" : "s"} made${due ? `, ${due} ready to check` : ""}</small></span><span class="go">Open</span></button>
+  <button class="btn soft wide" data-tab="settings">Settings</button>`;
+}
+function bindYou() {
+  bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  const tc = $("#tree"); if (tc) Tree.mount(tc, false);
+  const tr = $("#treeReplay"); if (tr) tr.onclick = () => Tree.mount($("#tree"), true);
+  const m = $(".youmore"); if (m) m.ontoggle = () => { youMore = m.open; };
+  $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; libTab = "skills"; view = "library"; render(); scrollTo(0, 0); });
+}
+
+/* ---- Library: skills, stories you can tell, lessons from real life ---- */
+let libTab = "skills", storyEdit = null;
+const storiesLive = () => (S.stories || []).filter(s => !s.gone).sort((a, b) => (b.at || 0) - (a.at || 0));
+const libTabs = () => `<div class="moods three" role="group" aria-label="Library">${[["skills", "Skills"], ["stories", "Stories"], ["lessons", "Lessons"]].map(([k, l]) => `<button data-libtab="${k}" class="${libTab === k ? "on" : ""}" aria-pressed="${libTab === k}">${l}</button>`).join("")}</div>`;
+function storiesView() {
+  const E = storyEdit, list = storiesLive();
+  const form = E ? `<section class="panel"><h3>${E.u ? "Edit story" : "New story"}</h3>
+    <div class="field"><label for="stT">Name it</label><input type="text" id="stT" value="${esc(E.t)}" placeholder="Launching a platform in my first month"></div>
+    ${["What was the problem?", "What did you decide or do?", "What changed?"].map((l, i) => `<div class="field"><label for="st${i}">${l}</label><input type="text" id="st${i}" value="${esc(E.b[i] || "")}" placeholder="One short line"></div>`).join("")}
+    <div class="field"><label for="stG">Good for questions about</label><input type="text" id="stG" value="${esc(E.g || "")}" placeholder="ownership, ambiguity"></div>
+    <p class="small muted">Leave out anything confidential from work.</p><div class="btnrow"><button class="btn go" data-stsave>Save</button><button class="btn ghost" data-stcancel>Cancel</button></div>${E.u ? `<button class="link small" data-stdel>Delete story</button>` : ""}</section>` : `<button class="btn go wide" data-stnew>Add a story</button>`;
+  return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}${form}
+  ${list.map(s => { const full = s.b.filter(Boolean).length === 3; return `<section class="panel"><small class="ststat ${full ? "ok" : ""}">${!full ? "Good plot, no ending yet" : s.told ? `Ready for interviews, told ${s.told === 1 ? "once" : s.told + " times"}` : "Ready to practise"}</small><h2>${esc(s.t)}</h2>
+    <ol class="stl">${s.b.map((b, i) => b ? `<li>${esc(b)}</li>` : `<li class="muted">${["The problem", "What you did", "What changed"][i]}?</li>`).join("")}</ol>${s.g ? `<p class="small muted">Good for: ${esc(s.g)}</p>` : ""}
+    <div class="btnrow">${full ? `<button class="btn soft" data-told="${s.u}">I told it out loud</button>` : ""}<button class="btn ghost" data-stedit="${s.u}">${full ? "Edit" : "Finish it"}</button></div></section>`; }).join("")}
+  ${list.length ? "" : `<p class="muted">Three lines each: the problem, what you did, what changed. Five good ones cover most interviews.</p>`}`;
+}
+function lessonsView() {
+  const notes = allNotes();
+  return `<header><div class="sub">Library</div><h1>Lessons from real life</h1></header>${libTabs()}
+  ${notes.length ? `<section class="panel">${notes.map((n, i) => `<div class="noterow"><p>${esc(n.note)}</p><small>${fmtDay(n.d)} · ${esc(n.label)}</small> <button class="link small" data-tostory="${i}">Make it a story</button></div>`).join("")}</section>` : `<p class="muted">When you use a move for real and write a note, it lands here. It also comes back the next time you practise the same thing.</p>`}`;
+}
+function bindLibTabs() {
+  $$("[data-libtab]").forEach(b => b.onclick = () => { libTab = b.dataset.libtab; storyEdit = null; render(); scrollTo(0, 0); });
+  const open = e => { storyEdit = e; libTab = "stories"; render(); scrollTo(0, 0); };
+  const nw = $("[data-stnew]"); if (nw) nw.onclick = () => open({ t: "", b: ["", "", ""], g: "" });
+  $$("[data-stedit]").forEach(b => b.onclick = () => { const s = storiesLive().find(x => x.u === b.dataset.stedit); open({ u: s.u, t: s.t, b: s.b.slice(), g: s.g }); });
+  $$("[data-tostory]").forEach(b => b.onclick = () => { const n = allNotes()[+b.dataset.tostory]; open({ t: "", b: ["", "", n.note], g: n.label }); });
+  const c = $("[data-stcancel]"); if (c) c.onclick = () => { storyEdit = null; render(); };
+  const sv = $("[data-stsave]"); if (sv) sv.onclick = () => {
+    const t = $("#stT").value.trim(); if (!t) return toast("Give it a name first");
+    const v = { t, b: [0, 1, 2].map(i => $("#st" + i).value.trim()), g: $("#stG").value.trim(), mt: Date.now() }, s = storyEdit.u && S.stories.find(x => x.u === storyEdit.u);
+    if (s) Object.assign(s, v); else S.stories.push(Object.assign({ u: uid(), told: 0, at: Date.now() }, v));
+    storyEdit = null; save(); syncSoon(); render(); toast("Story saved");
+  };
+  const dl = $("[data-stdel]"); if (dl) dl.onclick = () => { const s = S.stories.find(x => x.u === storyEdit.u); s.gone = true; s.mt = Date.now(); storyEdit = null; save(); syncSoon(); render(); undoToast("Story deleted", () => { s.gone = false; s.mt = Date.now(); save(); syncSoon(); render(); }); };
+  // Telling a story also counts toward this month's plan.
+  $$("[data-told]").forEach(b => b.onclick = () => { const s = S.stories.find(x => x.u === b.dataset.told); s.told = (s.told || 0) + 1; s.mt = Date.now(); S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: "", at: Date.now() }); save(); syncSoon(); render(); toast("Counted in your plan"); });
+}
+
+/* ---- Merging the new pieces between devices: newest edit wins, nothing is dropped ---- */
+function mergeDay(M, L, R) {
+  M.days = {};
+  for (const d of new Set([...Object.keys(L.days || {}), ...Object.keys(R.days || {})])) {
+    const a = (L.days || {})[d] || {}, b = (R.days || {})[d] || {}, am = (a.mAt || 0) >= (b.mAt || 0) ? a : b, an = (a.nAt || 0) >= (b.nAt || 0) ? a : b, o = {};
+    for (const k of ["m", "mAt", "rest"]) if (am[k] !== undefined) o[k] = am[k];
+    for (const k of ["n", "tags", "nAt"]) if (an[k] !== undefined) o[k] = an[k];
+    M.days[d] = o;
+  }
+  for (const f of ["takes", "stories"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
+  M.letters = Object.assign({}, L.letters || {}); for (const [k, x] of Object.entries(R.letters || {})) if (!M.letters[k] || (x.at || 0) > (M.letters[k].at || 0)) M.letters[k] = x;
+}
+/* ---- Backup health: say so when GitHub stops accepting the key ---- */
+const syncBroken = () => !!(S.settings.ghToken && S.settings.gistId && S.settings.syncErr);

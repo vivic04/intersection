@@ -1,7 +1,7 @@
 name: Daily nudge
 on:
   schedule:
-    - cron: "7,37 * * * *"   # every 30 min; the script decides if anything is due (morning play, surprise, evening check-in)
+    - cron: "7,37 * * * *"   # GitHub only starts a few of these a day; each one waits for the next notification time
   workflow_dispatch:
     inputs:
       force:
@@ -11,11 +11,16 @@ on:
       kind:
         description: "Which one to test"
         type: choice
-        options: [play, surprise, debrief, replay]
+        options: [play, midday, surprise, debrief, replay]
         default: play
+# One waiting job at a time, so nothing is sent twice. Tests run on their own and never wait in line.
+concurrency:
+  group: nudge-${{ github.event_name }}
+  cancel-in-progress: false
 jobs:
   nudge:
     runs-on: ubuntu-latest
+    timeout-minutes: 358
     steps:
       - id: day
         run: echo "date=$(TZ=America/Toronto date +%F)" >> "$GITHUB_OUTPUT"
@@ -24,6 +29,10 @@ jobs:
         if: github.event_name == 'schedule'
         uses: actions/cache/restore@v4
         with: { path: .sent-play, key: "nudge-sent-${{ steps.day.outputs.date }}" }
+      - id: midday
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with: { path: .sent-midday, key: "nudge-midday-${{ steps.day.outputs.date }}" }
       - id: surprise
         if: github.event_name == 'schedule'
         uses: actions/cache/restore@v4
@@ -36,20 +45,12 @@ jobs:
         if: github.event_name == 'schedule'
         uses: actions/cache/restore@v4
         with: { path: .sent-replay, key: "nudge-replay-${{ steps.day.outputs.date }}" }
-      - id: all
-        run: |
-          if [ "${{ steps.play.outputs.cache-hit }}" = "true" ] && [ "${{ steps.surprise.outputs.cache-hit }}" = "true" ] && [ "${{ steps.debrief.outputs.cache-hit }}" = "true" ] && [ "${{ steps.replay.outputs.cache-hit }}" = "true" ]; then
-            echo "::notice::All of today's notifications were already sent."; echo "done=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.all.outputs.done != 'true'
-        uses: actions/checkout@v4
-      - if: steps.all.outputs.done != 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with: { clean: false }
+      - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - if: steps.all.outputs.done != 'true'
-        run: npm install --no-save web-push@3.6.7
+      - run: npm install --no-save web-push@3.6.7
       - id: send
-        if: steps.all.outputs.done != 'true'
         run: node scripts/nudge.mjs
         env:
           GIST_ID: ${{ secrets.GIST_ID }}
@@ -57,20 +58,32 @@ jobs:
           FORCE: ${{ github.event.inputs.force || 'false' }}
           KIND: ${{ github.event.inputs.kind || 'play' }}
           SENT_PLAY: ${{ steps.play.outputs.cache-hit || 'false' }}
+          SENT_MIDDAY: ${{ steps.midday.outputs.cache-hit || 'false' }}
           SENT_SURPRISE: ${{ steps.surprise.outputs.cache-hit || 'false' }}
           SENT_DEBRIEF: ${{ steps.debrief.outputs.cache-hit || 'false' }}
           SENT_REPLAY: ${{ steps.replay.outputs.cache-hit || 'false' }}
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent != ''
-        run: mkdir -p ".sent-${{ steps.send.outputs.sent }}" && date > ".sent-${{ steps.send.outputs.sent }}/stamp"
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'play'
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_play == 'true'
+        run: mkdir -p .sent-play && date > .sent-play/stamp
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_play == 'true'
         uses: actions/cache/save@v4
         with: { path: .sent-play, key: "nudge-sent-${{ steps.day.outputs.date }}" }
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'surprise'
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_midday == 'true'
+        run: mkdir -p .sent-midday && date > .sent-midday/stamp
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_midday == 'true'
+        uses: actions/cache/save@v4
+        with: { path: .sent-midday, key: "nudge-midday-${{ steps.day.outputs.date }}" }
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_surprise == 'true'
+        run: mkdir -p .sent-surprise && date > .sent-surprise/stamp
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_surprise == 'true'
         uses: actions/cache/save@v4
         with: { path: .sent-surprise, key: "nudge-surprise-${{ steps.day.outputs.date }}" }
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'debrief'
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_debrief == 'true'
+        run: mkdir -p .sent-debrief && date > .sent-debrief/stamp
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_debrief == 'true'
         uses: actions/cache/save@v4
         with: { path: .sent-debrief, key: "nudge-debrief-${{ steps.day.outputs.date }}" }
-      - if: github.event_name == 'schedule' && steps.send.outputs.sent == 'replay'
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_replay == 'true'
+        run: mkdir -p .sent-replay && date > .sent-replay/stamp
+      - if: always() && github.event_name == 'schedule' && steps.send.outputs.sent_replay == 'true'
         uses: actions/cache/save@v4
         with: { path: .sent-replay, key: "nudge-replay-${{ steps.day.outputs.date }}" }

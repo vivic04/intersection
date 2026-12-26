@@ -25,7 +25,7 @@ jobs:
       - name: Stage the site (app files only, no repo tooling)
         run: |
           mkdir -p _site
-          cp -r index.html app.js app.css tree.js sw.js manifest.webmanifest content icons audio .nojekyll _site/
+          cp -r index.html app.js app.css tree.js plan.js day.js sw.js manifest.webmanifest content icons audio .nojekyll _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

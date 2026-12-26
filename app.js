@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "41";
+const APP_VERSION = "43";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -133,7 +133,8 @@ function pickTest() {
 const blank = () => ({
   v: 1, xp: { q: 0, c: 0, e: 0, n: 0, s: 0, v: 0 }, pos: 0, learned: {}, spoken: {}, chDone: {},
   log: {}, reviews: {}, missions: [], answers: {}, history: [], cur: null,
-  mem: {}, lastMain: "new", redoRun: 0, removed: [], xpDev: {}, legacyOwner: "",
+  mem: {}, lastMain: "new", redoRun: 0, removed: [], xpDev: {}, legacyOwner: "", reps: [], repsGone: [],
+  days: {}, takes: [], stories: [], letters: {},
   settings: { apiKey: "", provider: "anthropic", model: "", gradeApp: "claude", rate: 1, voice: "", transcript: true, ghToken: "", gistId: "", lastSync: 0 }, started: null, savedAt: 0
 });
 let S = blank();
@@ -200,7 +201,11 @@ function mergeStates(L, R) {
   M.missions = [...ms.values()].sort((a, b) => (a.key > b.key ? 1 : -1)).slice(-500);
   const hk = h => h.u || [h.d, h.type, h.id, h.xp, h.score, h.kind, h.at || ""].join("|");
   M.removed = [...new Set([...(M.removed || []), ...(R.removed || [])])];
-  const hs = new Map((M.history || []).map(h => [hk(h), h])); for (const h of R.history || []) if (!hs.has(hk(h))) hs.set(hk(h), h);
+  M.repsGone = [...new Set([...(M.repsGone || []), ...(R.repsGone || [])])];
+  const rs = new Map((M.reps || []).map(r => [r.u, r])); for (const r of R.reps || []) if (!rs.has(r.u)) rs.set(r.u, r);
+  M.reps = [...rs.values()].filter(r => !M.repsGone.includes(r.u)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  mergeDay(M, L, R);
+  const hs = new Map((M.history || []).map(h => [hk(h), h])); for (const h of R.history || []) { const o = hs.get(hk(h)); if (!o || (h.mt || 0) > (o.mt || 0)) hs.set(hk(h), h); }
   M.history = [...hs.values()].filter(h => !M.removed.includes(hk(h))).sort((a, b) => (a.d > b.d ? 1 : a.d < b.d ? -1 : 0)).slice(-5000);
   M.xpDev = M.xpDev || {};
   for (const [dev, x] of Object.entries(R.xpDev || {})) { if (dev === DEVICE) continue; const a = M.xpDev[dev] || {}; M.xpDev[dev] = {}; for (const k of ORDER) M.xpDev[dev][k] = Math.max(a[k] || 0, x[k] || 0); }
@@ -219,7 +224,11 @@ function mergeStates(L, R) {
 // Cloud copy: a private GitHub Gist under the user's own account.
 const GIST_FILE = "intersection-progress.json", GIST_DESC = "Intersection app progress (auto-synced)";
 function gh(path, opts = {}) {
-  return fetch("https://api.github.com" + path, Object.assign({}, opts, { headers: Object.assign({ "Authorization": "Bearer " + S.settings.ghToken.trim(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opts.headers || {}) }));
+  return fetch("https://api.github.com" + path, Object.assign({}, opts, { headers: Object.assign({ "Authorization": "Bearer " + S.settings.ghToken.trim(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, opts.headers || {}) })).then(r => {
+    // Remember when GitHub stops accepting the key, so the app can say so instead of claiming it's synced.
+    if (path.startsWith("/gists/")) { const bad = r.status === 401 || r.status === 404 ? r.status : 0; if ((S.settings.syncErr || 0) !== bad) { S.settings.syncErr = bad; save(); if (view === "today" || view === "settings") setTimeout(render, 0); } }
+    return r;
+  });
 }
 async function ghConnect() {
   const me = await gh("/user"); if (!me.ok) throw new Error(me.status === 401 ? "GitHub rejected that token. Check it and try again." : "Couldn't reach GitHub (" + me.status + ").");
@@ -258,7 +267,7 @@ async function syncPull(announce) {
     if (!remote.xpDev || !Object.keys(remote.xpDev).length) {
       remote.xpDev = { legacy: remote.xp };
     }
-    const before = JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length]);
+    const before = JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters]);
     const keepSettings = S.settings, keepCur = S.cur, keepTree = S.treeSeen;
     const hadLocal = Object.keys(S.log).length > 0;
     let merged = mergeStates(S, remote);
@@ -267,8 +276,8 @@ async function syncPull(announce) {
     S.xp = deriveXP(); syncPos();
     S.settings.lastSync = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-    const changed = before !== JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length]);
-    if (changed && view !== "session") render();
+    const changed = before !== JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters]);
+    if (changed && view !== "session" && !FULLSCREEN.includes(view) && !/TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "")) render();
     await syncPush();
     if (announce) toast(changed ? "Synced with your other devices" : "Cloud backup connected");
   } catch (e) {}
@@ -288,7 +297,7 @@ const lvlFloor = L => 100 * (L - 1) + 25 * (L - 1) * (L - 2);
 const lvl = xp => { let L = 1; while (lvlFloor(L + 1) <= xp) L++; return L; };
 const rank = L => L >= 11 ? "Master" : L >= 8 ? "Expert" : L >= 5 ? "Practitioner" : L >= 3 ? "Apprentice" : "Novice";
 function lvlPct(xp) { const L = lvl(xp), a = lvlFloor(L), b = lvlFloor(L + 1); return Math.round((xp - a) / (b - a) * 100); }
-function streak() { let d = today(), n = 0; if (!S.log[d]) d = addDays(d, -1); while (S.log[d]) { n++; d = addDays(d, -1); } return n; }
+function streak() { let d = today(), n = 0; if (!S.log[d]) d = addDays(d, -1); while (S.log[d] || isRest(d)) { if (S.log[d]) n++; d = addDays(d, -1); } return n; }
 function bestStreak() { const ks = Object.keys(S.log).sort(); let best = 0, run = 0, prev = null; for (const k of ks) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; } return best; }
 function toast(t) { const el = $("#toast"); if (!el.hidden && el.querySelector(".undo")) { setTimeout(() => toast(t), 5200); return; } el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2600); }
 function addXP(sks, n) { const list = Array.isArray(sks) ? sks : [sks]; const each = Math.round(n / list.length);
@@ -578,10 +587,11 @@ async function copyText(t) { try { await navigator.clipboard.writeText(t); retur
 const PUSH_FILE = "intersection-push.json";
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromB64u = str => { const b = atob(str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const notifTimes = () => Object.assign({ m: "07:30", d: "12:15", n: "22:00" }, S.settings.times || {});
 function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
 async function writePushFile(extra) {
   const st = S.settings;
-  const body = Object.assign({ enabled: !!st.notifOn, hour: st.notifHour ?? 9, surprise: !st.surpOff, debrief: !st.debriefOff, debriefHour: 20, replay: !st.replayOff, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, vapidPublic: st.vapidPublic, vapidPrivate: st.vapidPrivate, subscription: st.pushSub || null }, extra || {});
+  const body = Object.assign({ enabled: !!st.notifOn, hour: st.notifHour ?? 9, times: notifTimes(), midday: !st.midOff, surprise: !st.surpOff, debrief: !st.debriefOff, debriefHour: 20, replay: !st.replayOff, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, vapidPublic: st.vapidPublic, vapidPrivate: st.vapidPrivate, subscription: st.pushSub || null }, extra || {});
   const r = await gh("/gists/" + st.gistId, { method: "PATCH", body: JSON.stringify({ files: { [PUSH_FILE]: { content: JSON.stringify(body) } } }) });
   if (!r.ok) throw new Error("Couldn't save the notification setting to your cloud backup (" + r.status + ").");
 }
@@ -706,7 +716,8 @@ function variantScene(item) {
 let view = "today", sess = null, libSkill = "q", missionLogAll = false, recentAll = false, confirmKey = null;
 function newSession(kind, item) {
   const s = { kind, date: today(), item, step: 0, gained: 0, reviews: [], ri: 0, draft: "", transcript: "", secs: 0, quizPick: null, revPick: null, score: null, gradeText: "", rubTicks: [], gradedBy: null, showModel: false };
-  if (kind === "daily") {
+  if (item.type === "light") s.reviews = item.revs.slice();
+  else if (kind === "daily") {
     const due = Object.entries(S.reviews).filter(([, r]) => r.due <= today()).sort((a, b) => a[1].due.localeCompare(b[1].due)).slice(0, 2).map(([id]) => id);
     s.reviews = due;
   }
@@ -743,6 +754,7 @@ function nextItem() {
 }
 function stepsFor(item) {
   if (item.type === "test") return ["test"];
+  if (item.type === "light") return [];
   if (item.type === "surprise") return ["surprise"];
   if (item.type === "replay") return ["replay"];
   if (item.type === "learn") return ["learn", "quiz", "drill", "grade"];
@@ -767,6 +779,7 @@ function advance() {
 }
 function finishSession() {
   const it = sess.item, d = today();
+  if (it.type === "light") return finishLight();
   if (it.type === "learn") {
     const tt = T(it.id), tk = testId(tt.sk, tt.tier), wasLocked = testStatus(tk) === "locked";
     if (!S.learned[it.id]) setTimeout(() => { if (wasLocked && testStatus(tk) !== "locked") toast(`🎯 Checkpoint unlocked: ${TEST(tk).t}`); }, 3200);
@@ -809,14 +822,20 @@ function exitSession() {
 
 /* ============ Views ============ */
 function render() {
-  document.body.classList.toggle("insession", view === "session");
+  document.body.classList.toggle("insession", view === "session" || FULLSCREEN.includes(view));
   $$(".tabs button").forEach(b => b.classList.toggle("sel", b.dataset.tab === view));
   const app = $("#app");
   app.className = "app v-" + view;
   if (view === "today") app.innerHTML = todayView();
   else if (view === "library") app.innerHTML = libraryView();
+  else if (view === "plan") app.innerHTML = planView();
   else if (view === "progress") app.innerHTML = progressView();
   else if (view === "settings") app.innerHTML = settingsView();
+  else if (view === "take") app.innerHTML = takeView();
+  else if (view === "midday") app.innerHTML = middayView();
+  else if (view === "night") app.innerHTML = nightView();
+  else if (view === "letter") app.innerHTML = letterView();
+  else if (view === "judge") app.innerHTML = judgeView();
   else if (view === "session") app.innerHTML = sessionView();
   bind();
 }
@@ -844,58 +863,6 @@ function focusPanel() {
       <select id="focusSel" aria-label="Change this week's focus">${ORDER.filter(k => k === sk || skLeft(k)).map(k => `<option value="${k}" ${k === sk ? "selected" : ""}>${SK[k].name}</option>`).join("")}</select></div>
     <div class="bar"><span style="width:${Math.round(got / tot * 100)}%"></span></div>
     <p class="small muted">${status}. ${got} of ${tot} ${SK[sk].name} techniques learned. New topics come from this skill; revisits of weak spots still mix in.</p></section>`;
-}
-function todayView() {
-  const d = new Date();
-  const dateStr = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-  const doneToday = !!S.log[today()];
-  const resume = S.cur && S.cur.date === today() && !S.cur.finished ? S.cur : null;
-  const item = resume ? resume.item : nextItem();
-  const sks = itemSkills(item);
-  const dueN = Object.values(S.reviews).filter(r => r.due <= today()).length;
-  const open = openMissions(), waiting = waitingMissions();
-  const doneN = S.missions.filter(m => m.done).length;
-  const minK = ORDER.reduce((m, k) => S.xp[k] < S.xp[m] ? k : m, "q");
-  const dayN = Math.min(S.pos + 1, QUEUE.length);
-  const iosLike = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-  const install = !isStandalone() && iosLike ? `<div class="install"><b>Install on your iPhone</b><p class="small muted">In Safari, tap Share, then "Add to Home Screen". It'll open full-screen like a normal app and work offline.</p></div>` : "";
-  let heroBody;
-  if (doneToday && !resume) {
-    heroBody = `<div class="eyebrow">Today · done</div><h2>Nice. Today's play is done.</h2>
-      <p class="small" style="opacity:.8">Up next: ${esc(itemTitle(item))} · ${itemLabel(item)}</p>
-      <div class="btnrow"><button class="btn" data-bonus>Run a bonus play</button>${item.redo && pathNext() >= 0 ? `<button class="btn ghost" data-newtopic="bonus">Learn a new topic</button>` : ""}</div>`;
-  } else {
-    heroBody = `<div class="eyebrow">${resume ? "Resume today's play" : "Today's play"} · ${item.redo ? "Revisit" : "Play " + (item.mastery ? "∞" : dayN) + " of " + QUEUE.length}</div>
-      <h2>${esc(itemTitle(item))}</h2>
-      <div class="chips">${sks.map(k => `<span class="chip" style="--k:var(--${k});background:color-mix(in srgb,var(--${k}) 30%,transparent);color:var(--bg)">${SK[k].name}</span>`).join("")}</div>
-      <div class="meta"><span>${itemLabel(item)}</span><span>${item.type === "test" ? "~15 min" : "~5 min"}</span>${dueN ? `<span>+ ${Math.min(2, dueN)} quick review${dueN > 1 ? "s" : ""}</span>` : ""}</div>
-      <button class="btn" data-start>${resume ? "Continue play" : "Start play"}</button>
-      ${!resume && item.redo && pathNext() >= 0 ? `<p class="small" style="opacity:.8;margin-top:10px">Rather explore? <button class="link" data-newtopic="daily" style="color:inherit;text-decoration:underline">Learn a new topic instead</button></p>` : ""}`;
-  }
-  // Start play is always first. Below it, Today follows your day: the move in the morning, the surprise
-  // around lunch, the check-in in the evening. Progress panels stay below.
-  const hr = new Date().getHours(), phase = hr < 12 ? "morning" : hr < 17 ? "day" : "evening";
-  const parts = {
-    hero: `<section class="hero"><div class="ring">${rings(150, false)}</div>${heroBody}</section>`,
-    strips: replayStrip() + surpriseStrip(),
-    move: movePanel(),
-    focus: focusPanel(),
-    tree: `<section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
-    <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>`,
-    install,
-    skills: `<section class="panel skillspanel">
-    <div class="row2"><h3>Your skills</h3><span class="small muted">Weakest: <b style="color:var(--${minK})">${SK[minK].name}</b></span></div>
-    <div class="ledger">${ORDER.map(k => { const xp = S.xp[k], L = lvl(xp);
-      return `<button class="lrow" style="--k:var(--${k})" data-lib="${k}"><span class="name"><i></i>${SK[k].name}</span><span class="lv"><span class="mono">L${L}</span> · ${rank(L)}</span><span class="bar"><span style="width:${lvlPct(xp)}%"></span></span></button>`; }).join("")}</div>
-  </section>`
-  };
-  const order = { morning: ["hero", "move", "strips"], day: ["hero", "strips", "move"], evening: ["hero", "move", "strips"] }[phase].concat(["focus", "tree", "install", "skills"]);
-  return `
-  <header class="top">
-    <div><div class="eyebrow">${esc(dateStr)}</div><h1>Intersection</h1></div>
-    <div class="streak">${flame}<b class="mono">${streak()}</b></div>
-  </header>
-  ${order.map(k => parts[k] || "").join("\n  ")}`;
 }
 // One compact row per mission: tick to complete, tap the text for how-to, timing and options.
 function missionRow(m, queued) {
@@ -1018,7 +985,9 @@ function momentsView() {
 function libraryView() {
   const k = libSkill, list = IX.lib.filter(l => l.sk === k);
   const chs = IX.ch.filter(c => c.sk.includes(k));
-  let html = `<header><div class="eyebrow">${IX.lib.length} techniques · ${IX.ch.length} challenges</div><h1>Library</h1></header>
+  if (libTab === "stories") return storiesView();
+  if (libTab === "lessons") return lessonsView();
+  let html = `<header><div class="sub">${IX.lib.length} techniques, ${IX.ch.length} challenges</div><h1>Library</h1></header>${libTabs()}
   <div class="seg" style="--k:var(--${k})">${libSegs(k)}</div>
   <p class="muted small">Practise anything here any time. Practice earns XP but doesn't move your daily path forward.</p>`;
   for (let tier = 1; tier <= 3; tier++) {
@@ -1086,7 +1055,7 @@ function progressView() {
   let heat = ""; for (let i = 83; i >= 0; i--) { const k = addDays(today(), -i), n = S.log[k] || 0; heat += `<i class="${n > 1 ? "l2" : n ? "l1" : ""} ${i === 0 ? "t" : ""}" title="${k}"></i>`; }
   const left = Math.max(0, QUEUE.length - S.pos);
   const eta = pathEta(left);
-  return `<header><div class="eyebrow">${total} xp total</div><h1>Progress</h1></header>
+  return youTop() + `<details class="youmore" ${youMore ? "open" : ""}><summary>All your stats</summary><div>
   <section class="panel map">${rings(150, true)}
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="eyebrow">Intersection level</span><span class="big mono">L${minL}</span>
     <p class="small muted">Your level is your weakest skill's level. The circles fill in as each one grows.</p></div></section>
@@ -1141,7 +1110,7 @@ function progressView() {
         ${confirmKey === k ? `<span class="btnrow" style="flex-wrap:nowrap;gap:6px"><button class="link small" style="color:var(--bad)" data-rmyes="${esc(k)}">Remove</button><button class="link small" data-rmno>Keep</button></span>` : `<button class="link small" data-rm="${esc(k)}">Remove</button>`}</div>`; }).join("")}</div>
       ${S.history.length > 8 ? `<button class="link small" data-recentall>${recentAll ? "Show fewer" : "Show more"}</button>` : ""}</section>`;
   })()}
-  <section class="panel heatpanel"><div class="row2"><h3>Last 12 weeks</h3><span class="small muted mono">${sessions} plays</span></div><div class="heat">${heat}</div></section>`;
+  <section class="panel heatpanel"><div class="row2"><h3>Last 12 weeks</h3><span class="small muted mono">${sessions} plays</span></div><div class="heat">${heat}</div></section></div></details>`;
 }
 
 function settingsView() {
@@ -1149,7 +1118,7 @@ function settingsView() {
   return `<header><h1>Settings</h1></header>
   <section class="panel">
     <h3>Your account &amp; devices</h3>
-    ${st.ghToken && st.gistId ? `<p class="small"><b style="color:var(--good)">● Synced.</b> <span class="muted">Your progress lives in a private Gist on your GitHub account and merges across every device you link: phone, iPad, laptop. Last synced: ${st.lastSync ? new Date(st.lastSync).toLocaleString() : "not yet"}.</span></p>
+    ${st.ghToken && st.gistId ? `${st.syncErr ? `<p class="small"><b style="color:var(--bad)">● Backup stopped.</b> GitHub rejected the key. Disconnect this device, then connect again with a new key.</p>` : ""}<p class="small">${st.syncErr ? "" : `<b style="color:var(--good)">● Synced.</b> `}<span class="muted">Your progress lives in a private Gist on your GitHub account and merges across every device you link: phone, iPad, laptop. Last synced: ${st.lastSync ? new Date(st.lastSync).toLocaleString() : "not yet"}.</span></p>
       <div class="btnrow"><button class="btn soft" id="syncNow">Sync now</button><button class="btn ghost" id="linkDev">Link another device</button></div>
       <div id="linkBox" hidden class="model"><span class="eyebrow">Link code</span><p class="small muted">On your other device: open Intersection → Settings → "Have a link code?" and paste this. It contains your GitHub token, so only send it to yourself (AirDrop, Notes, or a message to yourself).</p>
         <div class="btnrow"><input type="text" readonly id="linkCode" value="${esc(btoa(JSON.stringify({ t: st.ghToken, g: st.gistId })))}" style="flex:1 1 160px"><button class="btn soft" id="copyLink">Copy</button></div></div>
@@ -1194,17 +1163,18 @@ function settingsView() {
   </section>
   <section class="panel">
     <h3>Daily nudge</h3>
-    ${st.notifOn ? `<p class="small"><b style="color:var(--good)">● On.</b> <span class="muted">One notification at ${fmtHour(st.notifHour ?? 9)}, only on days you haven't played yet.</span></p>
+    ${st.notifOn ? `<p class="small"><b style="color:var(--good)">● On.</b> <span class="muted">Morning, midday and night, every day.</span></p>
+      <div class="times">${[["m", "Morning"], ["d", "Midday"], ["n", "Night"]].map(([k, l]) => `<label>${l}<input type="time" data-nt="${k}" value="${notifTimes()[k]}"></label>`).join("")}</div>
+      <label class="tgl"><input type="checkbox" id="midOn" ${st.midOff ? "" : "checked"}> Midday: use one move for real</label>
       <label class="tgl"><input type="checkbox" id="surpOn" ${st.surpOff ? "" : "checked"}> Surprise situation on weekdays, at a random time between 11:30 am and 4:30 pm</label>
-      <label class="tgl"><input type="checkbox" id="debriefOn" ${st.debriefOff ? "" : "checked"}> Evening check-in at 8 pm for today's move</label>
+      <label class="tgl"><input type="checkbox" id="debriefOn" ${st.debriefOff ? "" : "checked"}> Night: one-tap check-in</label>
       <label class="tgl"><input type="checkbox" id="replayOn" ${st.replayOff ? "" : "checked"}> Weekly replay on Sundays at 6 pm</label>
-      <div class="field"><label for="notifHour">Time</label><select id="notifHour">${Array.from({ length: 17 }, (_, i) => i + 6).map(h => `<option value="${h}" ${h === (st.notifHour ?? 9) ? "selected" : ""}>${fmtHour(h)}</option>`).join("")}</select></div>
       <div class="btnrow"><button class="btn soft" id="notifPreview">Preview</button><button class="btn ghost" id="notifOff">Turn off</button></div>
       <details class="small"><summary class="muted" style="cursor:pointer">One-time GitHub step (if you haven't done it)</summary>
         <p class="muted" style="margin-top:8px">The nudge is sent by a free scheduled job in your intersection repo. Give it your backup's ID once: open <b>github.com/vivic04/intersection/settings/secrets/actions/new</b>, name it <b>GIST_ID</b>, paste the value below, then tap Add secret.</p>
         <div class="btnrow" style="margin-top:8px"><input type="text" readonly value="${esc(st.gistId)}" id="gistIdBox" style="flex:1 1 160px"><button class="btn soft" id="copyGist">Copy</button></div>
         <p class="muted" style="margin-top:8px">To test it: github.com/vivic04/intersection/actions → Daily nudge → Run workflow.</p></details>`
-    : `<p class="small muted">One notification a day at a time you choose, with today's play and a quick tip. It stays quiet on days you've already played. ${st.ghToken && st.gistId ? "" : "<b>Needs Cloud backup turned on first.</b>"}</p>
+    : `<p class="small muted">Three short ones a day: the play in the morning, one move at midday, a check-in at night. ${st.ghToken && st.gistId ? "" : "<b>Needs Cloud backup turned on first.</b>"}</p>
       <button class="btn k" style="--k:var(--accent);color:var(--on-accent)" id="notifOn" ${st.ghToken && st.gistId ? "" : "disabled"}>Turn on daily nudge</button>`}
     <p class="small" id="notifMsg"></p>
   </section>
@@ -1279,7 +1249,7 @@ function drillStep() {
       <p class="small muted">Skipping? <button class="link" data-skipdrill>Skip the drill</button></p>`;
   }
   sayClips.drill = t.id + "_drill"; sayTexts.drill = t.drill;
-  return `<div class="eyebrow">Written drill · 2–3 min</div><h2>${esc(t.drill)}</h2>${listenBtn("drill", "Read it to me")}
+  return `<div class="eyebrow">Written drill · 2–3 min</div><h2>${esc(t.drill)}</h2>${listenBtn("drill", "Read it to me")}${lastTimeFor(t.id)}
     <textarea id="ans" placeholder="Write it out, or tap the mic on your keyboard to dictate. Rough is fine.">${esc(sess.draft)}</textarea>
     <button class="btn wide" data-drilldone>Get graded →</button>
     <p class="small muted">Skipping? <button class="link" data-skipdrill>Skip the drill</button></p>`;
@@ -1421,7 +1391,7 @@ function sceneStep() {
   return `<div class="eyebrow">${sess.item.type === "challenge" ? "Intersection challenge" : esc(d.label || "Scenario")}</div>
     ${sess.item.type === "challenge" ? `<h1>${esc(d.t)}</h1>` : ""}
     <div class="scene">${esc(d.scene)}</div>${listenBtn("scene", "Read it to me")}
-    <p class="ask">${esc(d.ask)}</p>
+    <p class="ask">${esc(d.ask)}</p>${sess.item.type === "challenge" ? "" : lastTimeFor(sess.item.id)}
     <div class="panel"><span class="eyebrow">You'll be graded on</span><ul class="list small">${d.rub.map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>
     <button class="btn wide" data-next>I'm ready to answer →</button>
     <div class="livebox">
@@ -1490,7 +1460,7 @@ function missionStep() {
 }
 function doneStep() {
   const nx = nextItem();
-  return `<div class="eyebrow">Play complete</div>
+  return `<div class="row2"><div class="eyebrow">Play complete</div>${pet("sharp", 76)}</div>
     <div class="row2" style="align-items:flex-end"><span class="xpbig" style="color:var(--k)">+${sess.gained}</span><span class="streak">${flame}<b class="mono">${streak()}</b></span></div>
     <p class="muted">xp earned. ${sess.kind === "practice" ? "Practice logged." : `Next time: <b>${esc(itemTitle(nx))}</b> (${itemLabel(nx)}).`}</p>
     ${sess.score != null && S.mem[sess.item.id] ? (() => { const r = S.mem[sess.item.id], st = memStatus(sess.item.id);
@@ -1510,17 +1480,15 @@ function doneStep() {
 
 /* ============ Binding ============ */
 function bind() {
-  $$("[data-tab]").forEach(b => b.onclick = () => { if (view === "session") return; view = b.dataset.tab; render(); scrollTo(0, 0); });
+  $$("[data-tab]").forEach(b => b.onclick = () => { if (view === "session") return; view = b.dataset.tab; if (view === "library") { libTab = "skills"; storyEdit = null; } render(); scrollTo(0, 0); });
   $$("[data-say]").forEach(b => b.onclick = () => playClip(sayClips[b.dataset.say], sayTexts[b.dataset.say], b));
   if (view === "today") {
-    const tc = $("#tree"); if (tc) Tree.mount(tc, false);
-    const tr = $("#treeReplay"); if (tr) tr.onclick = () => Tree.mount($("#tree"), true);
-    const st = $("[data-start]"); if (st) st.onclick = () => startSession(S.cur && !S.cur.finished && S.cur.date === today() ? S.cur.kind : "daily");
+    const st = $("[data-start]"); if (st) st.onclick = () => S.cur && !S.cur.finished && S.cur.date === today() ? startSession(S.cur.kind) : startSession("daily", moodItem(dayOf(today()).m));
+    bindDay();
     const bo = $("[data-bonus]"); if (bo) bo.onclick = () => startSession("bonus");
-    const fsel = $("#focusSel"); if (fsel) fsel.onchange = () => { setFocus(fsel.value); render(); toast("This week: " + SK[fsel.value].name); };
     $$("[data-newtopic]").forEach(b => b.onclick = () => { const i = pathPick(); if (i >= 0) startSession(b.dataset.newtopic, QUEUE[i]); });
-    $$("[data-lib]").forEach(b => b.onclick = () => { libSkill = b.dataset.lib; view = "library"; render(); scrollTo(0, 0); });
     bindMoves();
+    bindPlanToday();
     $$("[data-mission]").forEach(b => b.onclick = () => completeMission(b.dataset.mission, b.closest(".mrow")));
     $$("[data-mlater]").forEach(b => b.onclick = () => laterMission(b.dataset.mlater, b.closest(".mrow")));
     $$("[data-mnext]").forEach(b => b.onclick = () => nextMission(b.dataset.mnext));
@@ -1545,13 +1513,21 @@ function bind() {
     $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });
     $$(".mmap [data-open]").forEach(b => b.onclick = () => { view = "library"; libDetail(b.dataset.open); });
   }
+  if (view === "progress") bindYou();
+  if (view === "take") bindTake();
+  if (view === "midday") bindMidday();
+  if (view === "night") bindNight();
+  if (view === "letter") bindLetter();
+  if (view === "judge") bindJudge();
   if (view === "library") {
+    bindLibTabs();
     $$("[data-seg]").forEach(b => b.onclick = () => { libSkill = b.dataset.seg; render(); });
     const bindOpen = () => $$("[data-open]").forEach(b => b.onclick = () => libDetail(b.dataset.open));
     bindOpen();
     const mq = $("#momentq"); if (mq) mq.oninput = () => { momentQ = mq.value; $("#momentlist").innerHTML = momentsView(); bindOpen(); };
     $$("[data-opench]").forEach(b => b.onclick = () => startSession("practice", { type: "challenge", id: b.dataset.opench }));
   }
+  if (view === "plan") bindPlan();
   if (view === "settings") bindSettings();
   if (view === "session") bindSession();
 }
@@ -1595,7 +1571,7 @@ function bindSettings() {
     try { const me = await gh("/user"); if (!me.ok) throw new Error("GitHub rejected the token in that code."); await syncPull(true); render(); }
     catch (e) { S.settings.ghToken = ""; S.settings.gistId = ""; save(); lu.disabled = false; lu.textContent = "Link this device"; toast(e.message || "Couldn't link"); }
   };
-  const sn = $("#syncNow"); if (sn) sn.onclick = async () => { sn.disabled = true; await syncPull(false); await syncPush(); toast("Synced"); };
+  const sn = $("#syncNow"); if (sn) sn.onclick = async () => { sn.disabled = true; await syncPull(false); await syncPush(); toast(S.settings.syncErr ? "GitHub rejected the key. Reconnect below." : "Synced"); render(); };
   const go = $("#ghOff"); if (go) go.onclick = () => { S.settings.ghToken = ""; S.settings.gistId = ""; S.settings.lastSync = 0; save(); toast("Cloud backup off. Your Gist is still on GitHub."); render(); };
   const no = $("#notifOn"); if (no) no.onclick = async () => {
     no.disabled = true; no.textContent = "Turning on…";
@@ -1608,7 +1584,8 @@ function bindSettings() {
   const so = $("#surpOn"); if (so) so.onchange = async () => { S.settings.surpOff = !so.checked; save(); syncSoon(); try { await writePushFile(); } catch (err) { toast(err.message); } };
   const rpo = $("#replayOn"); if (rpo) rpo.onchange = async () => { S.settings.replayOff = !rpo.checked; save(); syncSoon(); try { await writePushFile(); } catch (err) { toast(err.message); } };
   const dbo = $("#debriefOn"); if (dbo) dbo.onchange = async () => { S.settings.debriefOff = !dbo.checked; save(); syncSoon(); try { await writePushFile(); } catch (err) { toast(err.message); } };
-  const nh = $("#notifHour"); if (nh) nh.onchange = async e => { S.settings.notifHour = +e.target.value; save(); try { await writePushFile(); toast("Nudge moved to " + fmtHour(S.settings.notifHour)); } catch (err) { toast(err.message); } };
+  $$("[data-nt]").forEach(i => i.onchange = async () => { if (!i.value) return; S.settings.times = Object.assign(notifTimes(), { [i.dataset.nt]: i.value }); save(); try { await writePushFile(); toast("Time saved"); } catch (err) { toast(err.message); } });
+  const mo = $("#midOn"); if (mo) mo.onchange = async () => { S.settings.midOff = !mo.checked; save(); try { await writePushFile(); } catch (err) { toast(err.message); } };
   const np = $("#notifPreview"); if (np) np.onclick = async () => {
     try { const reg = await navigator.serviceWorker.ready; const n = nextUpInfo() || {};
       (await reg.getNotifications()).forEach(x => x.close());
@@ -1808,7 +1785,7 @@ function logMove(r) {
   S.xp = deriveXP(); save(); syncSoon(); render();
   if (r === "used" && isOwned(m.id)) toast(`🏅 Owned: ${t.t}`);
 }
-function rateMove(o) { const h = loggedToday(); if (!h) return; h.o = o; save(); syncSoon(); render(); }
+function rateMove(o) { const h = loggedToday(); if (!h) return; const nt = $("#mvNote"); if (nt && nt.value.trim()) h.note = nt.value.trim(); h.o = o; h.mt = Date.now(); save(); syncSoon(); render(); }
 function sawMove() { const h = loggedToday(); if (h) { h.saw = !h.saw; } else { S.history.push({ d: today(), type: "move", id: currentMove().id, r: "none", saw: true, xp: 5, at: Date.now(), u: uid() }); } S.xp = deriveXP(); save(); syncSoon(); render(); }
 function undoMove() { S.history = S.history.filter(h => !(h.type === "move" && h.d === today())); S.xp = deriveXP(); save(); syncSoon(); render(); }
 
@@ -1821,7 +1798,7 @@ function movePanel() {
   let check = "";
   if (lg && lg.r === "used") check = `<div class="mvdone">✓ Used it${lg.o ? " · " + { worked: "it worked", mixed: "mixed", flop: "it flopped" }[lg.o] : ""}${lg.saw ? " · spotted it too" : ""}
       ${lg.o ? "" : `<span class="mvrate">How did it land? <button data-mvrate="worked">Worked</button><button data-mvrate="mixed">Mixed</button><button data-mvrate="flop">Flopped</button></span>`}
-      <button class="mvundo" data-mvundo>Undo</button></div>`;
+      <button class="mvundo" data-mvundo>Undo</button></div>${moveNoteHtml(lg)}`;
   else if (lg && lg.r) check = `<div class="mvdone">${lg.r === "missed" ? "Noted: the moment came and went. It comes back tomorrow." : "No chance today. Same move tomorrow."}${lg.saw ? " Spotted someone else use it." : ""} <button class="mvundo" data-mvundo>Undo</button></div>`;
   else check = `<div class="mvcheck"><span>${evening ? "How did it go today?" : "Tonight, log how it went:"}</span>
       <div><button data-mvlog="used">Used it</button><button data-mvlog="missed">Moment came, missed it</button><button data-mvlog="none">No chance</button></div>
@@ -1832,6 +1809,7 @@ function movePanel() {
     <p class="mvdo">${esc(missionText({ text: t.m }))}</p>
     <details class="mvhow"><summary>${esc(t.t)} · day ${Math.min(day, MOVE_DAYS)} of ${MOVE_DAYS} · <span class="mvdots" title="Real uses toward Owned">${dots}</span></summary>
       <ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>
+    ${lg && lg.r === "used" ? "" : lastTimeFor(m.id)}
     ${check}
   </section>`;
 }
@@ -2124,7 +2102,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && view === "session") { e.preventDefault(); exitSession(); return; }
   if (typing) return;
   if (view !== "session") {
-    const tabs = { t: "today", l: "library", p: "progress", s: "settings" };
+    const tabs = { t: "today", n: "plan", l: "library", p: "progress", s: "settings" };
     if (tabs[e.key]) { view = tabs[e.key]; render(); scrollTo(0, 0); }
     if (e.key === "Enter" && view === "today") { const b = $("[data-start]") || $("[data-bonus]"); if (b) { e.preventDefault(); b.click(); } }
     return;
@@ -2145,13 +2123,14 @@ if ("serviceWorker" in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
   // When a new version takes over, reload once so the update shows immediately (never mid-session)
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && view !== "session") location.reload(); });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && view !== "session" && !FULLSCREEN.includes(view) && !/TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "")) location.reload(); });
 }
 function openFromNotification(url) {
   if (view === "session") return;
+  const fs = (url || "").match(/#(take|midday|night|letter)/); if (fs) return go(fs[1]);
+  if (/#move/.test(url || "")) return go("midday");
   if (/#replay/.test(url || "")) { if (replayDue()) startSession("practice", { type: "replay", id: "replay" }); else { view = "today"; render(); } return; }
   if (/#surprise/.test(url || "")) { if (surpriseReady()) openSurprise(); else { view = "today"; render(); } }
-  else if (/#move/.test(url || "")) { view = "today"; render(); setTimeout(() => { const el = $(".movepanel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "open") openFromNotification(e.data.url); });
 if (location.hash) { const h = location.hash; history.replaceState(null, "", location.pathname); openFromNotification(h); }
