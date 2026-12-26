@@ -98,7 +98,7 @@ function todayView() {
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
-  ${replayStrip()}${surpriseStrip()}
+  ${replayStrip()}${surpriseStrip()}${surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
     ${row("take", "Any time", "Give your take", tk, "1 min")}
     ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
@@ -109,7 +109,7 @@ function todayView() {
 }
 function go(v) { view = v; if (v === "take") takeDraft = null; if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
 function bindDay() {
-  bindPet();
+  bindPet(); bindRecheck();
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   $$("[data-mood]").forEach(b => b.onclick = () => { const i = +b.dataset.mood; petSpin++; setDay(today(), { m: dayOf(today()).m === i ? null : i, mAt: Date.now() }); const y = scrollY; render(); scrollTo(0, y); });
   const r = $("[data-rest]"); if (r) r.onclick = () => { setDay(today(), { rest: true, mAt: Date.now() }); render(); toast("Good call."); };

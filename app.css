@@ -553,3 +553,8 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--v)}
   .app.v-progress > .youmore{grid-column:1 / -1} .app.v-library > .moods{grid-column:1 / -1}
   .app.v-plan > .focuspanel{grid-column:1 / -1}
 }
+
+/* v44: check a surprise against a list */
+.sprow{align-items:center} .sprow .link{min-height:44px;white-space:nowrap}
+.aicheck{display:flex;flex-direction:column;gap:12px} .aicheck a.btn{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.recheck .aicheck .panel{background:var(--bg)}

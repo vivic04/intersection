@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "43";
+const APP_VERSION = "44";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -1845,7 +1845,7 @@ function surpriseOptions(it) {
   return [t].concat(ds).sort((a, b) => dayHash("o" + a.id) - dayHash("o" + b.id));
 }
 function surpriseStep() {
-  const it = sess.item, t = T(it.id), sp = sess.sp || (sess.sp = {});
+  const it = sess.item, t = T(it.id), sp = sess.sp || (sess.sp = S.spDraft && S.spDraft.d === today() && S.spDraft.id === it.id ? S.spDraft.sp : {});
   const head = `<div class="eyebrow">⚡ Surprise${it.replay ? " · a moment you missed" : ""}</div>`;
   const scene = `<p class="spscene">${esc(it.scene)}</p>`;
   if (it.fmt === "quiz") {
@@ -1875,19 +1875,79 @@ function surpriseStep() {
       ${ok ? "" : `<p class="small muted">${esc(chosen.t)} fits: ${esc(IX.when[chosen.id].u)}</p>`}
       <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
   }
-  // "say": answer first (out loud or typed), then see the move and rate yourself.
-  if (!sp.reveal) return head + scene + `<h2>${esc(it.ask)}</h2>
-      <textarea id="spAns" placeholder="Type it, or just say it out loud">${esc(sp.ans || "")}</textarea>
-      <button class="btn wide k" data-spreveal>Show the move</button>`;
-  return head + scene + `${sp.ans ? `<p class="spans">“${esc(sp.ans)}”</p>` : ""}
-      <div class="panel"><span class="eyebrow">The move: ${esc(t.t)}</span><ol class="list small">${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
-      <h3>How close were you?</h3>
-      <div class="btnrow"><button class="btn ghost" data-spdone="2">Missed it</button><button class="btn ghost" data-spdone="3">Partly</button><button class="btn k" data-spdone="4">Nailed it</button></div>`;
+  // "say": answer in your own words, then your AI app grades it.
+  return head + scene + `<h2>${esc(it.ask)}</h2>${aiCheck({ id: it.id, scene: it.scene, ask: it.ask }, sp)}`;
+}
+/* Anything that needs judging goes out to your AI app, like the drills do: it grades, you tap the score it gave (v44).
+   c = {id, scene, ask}; st holds the answer, whether the AI app was opened, and any self-check ticks. */
+const gradeApp = () => GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude;
+const tickToScore = (n, of) => Math.max(1, Math.round(n / of * 5));
+function surpriseScene(id, d) { const vars = IX.vars[id] || [], v = vars.length ? vars[dayHash("v" + d) % vars.length] : null; return { id, scene: v ? v[0] : T(id).scene, ask: v ? v[1] : T(id).ask }; }
+function surprisePrompt(c, ans) {
+  const t = T(c.id);
+  return `You're a demanding but encouraging coach helping a young professional (works in AI strategy, aiming for AI product management) master the skill: ${SK[t.sk].name}.
+Technique: ${t.t} (${t.src})
+Core idea: ${t.idea}
+Situation: ${c.scene}
+Task: ${c.ask}
+Checklist: ${t.steps.map((r, i) => (i + 1) + ") " + r).join("  ")}
+
+My answer (may be dictated, so ignore small transcription errors):
+"""${ans}"""
+
+Grade me honestly against the checklist. Only count what's in my words, not what I might have meant. Reply in this exact format, plain text, under 150 words:
+Score: N/5
+What worked: one sentence.
+Fix: the single most important improvement.
+Stronger version: my answer rewritten, as short as possible.`;
+}
+function aiCheck(c, st) {
+  const GA = gradeApp(), t = T(c.id), ticks = st.ticks || [];
+  return `<div class="aicheck"><textarea id="spAns" aria-label="Your answer" placeholder="Tap the mic on your keyboard and say it. Rough is fine.">${esc(st.ans || "")}</textarea>
+    <a class="btn go wide" id="spGrade" href="${GA.url("")}" target="_blank" rel="noopener">Grade in ${GA.name}</a>
+    ${st.sent ? `<div class="panel"><b>What score did ${GA.name} give you?</b><div class="scores">${[1, 2, 3, 4, 5].map(n => `<button data-spscore="${n}">${n}</button>`).join("")}</div></div>` : ""}
+    <details class="panel" id="spSelf" ${st.self ? "open" : ""}><summary style="font-weight:700;cursor:pointer">Or check yourself</summary>
+      <p class="small"><b>The move: ${esc(t.t)}</b></p><p class="small muted">Tick only what you actually said.</p>
+      <div class="rub">${t.steps.map((r, i) => `<label><input type="checkbox" data-sptick="${i}" ${ticks.includes(i) ? "checked" : ""}><span>${esc(r)}</span></label>`).join("")}</div>
+      <button class="btn soft wide" data-spscore="${tickToScore(ticks.length, t.steps.length)}">Save my ticks: ${tickToScore(ticks.length, t.steps.length)}/5</button></details></div>`;
+}
+function bindAiCheck(c, st, keep, done) {
+  const again = () => { const y = scrollY; render(); scrollTo(0, y); }, a = $("#spAns");
+  a.oninput = () => { st.ans = a.value; keep(); };
+  $("#spSelf").ontoggle = e => { st.self = e.target.open; keep(); };
+  $$("[data-sptick]").forEach(x => x.onchange = () => { const i = +x.dataset.sptick, k = st.ticks || []; st.ticks = x.checked ? k.concat(i) : k.filter(y => y !== i); keep(); again(); });
+  $("#spGrade").onclick = e => {
+    const ans = a.value.trim(), GA = gradeApp();
+    if (!ans) { e.preventDefault(); toast("Say or type your answer first"); a.focus(); return; }
+    const p = surprisePrompt(c, ans); e.currentTarget.href = GA.url(p); st.ans = ans; st.sent = true; keep();
+    copyText(p).then(ok => toast(ok ? (GA.paste ? "Copied. Paste it into " + GA.name + "." : "Also copied, in case it isn't filled in.") : "Opening " + GA.name));
+    setTimeout(again, 400);
+  };
+  $$("[data-spscore]").forEach(b => b.onclick = () => done(+b.dataset.spscore));
+}
+let recheck = null; // regrading today's or yesterday's surprise
+function surpriseDoneRow() {
+  const h = (S.history || []).filter(x => x.type === "surprise" && x.fmt === "say" && T(x.id) && x.d >= addDays(today(), -1)).sort((a, b) => (b.at || 0) - (a.at || 0))[0]; if (!h) return "";
+  if (!recheck || recheck.u !== h.u) return `<div class="row2 sprow"><span class="small muted">⚡ Surprise: ${esc(T(h.id).t)}${h.score ? `, ${h.score}/5` : ""}</span><button class="link small" data-recheck="${esc(h.u)}">Grade again</button></div>`;
+  const c = surpriseScene(h.id, h.d);
+  return `<section class="panel recheck"><div class="row2"><h3>Grade that surprise again</h3><button class="link small" data-rcx>Cancel</button></div><p class="spscene">${esc(c.scene)}</p><p><b>${esc(c.ask)}</b></p>${aiCheck(c, recheck)}</section>`;
+}
+function bindRecheck() {
+  $$("[data-recheck]").forEach(b => b.onclick = () => { const h = S.history.find(y => y.u === b.dataset.recheck); recheck = { u: h.u, ans: h.ans || "" }; const y = scrollY; render(); scrollTo(0, y); });
+  if (!recheck || !$(".recheck")) return;
+  $("[data-rcx]").onclick = () => { recheck = null; render(); };
+  const h = S.history.find(y => y.u === recheck.u);
+  bindAiCheck(surpriseScene(h.id, h.d), recheck, () => {}, score => {
+    const n = S.mem[h.id] ? S.mem[h.id].n || 0 : 0;
+    h.score = score; h.ans = recheck.ans || h.ans || ""; h.mt = Date.now(); rebuildMem(h.id); if (S.mem[h.id]) S.mem[h.id].n = Math.max(n, S.mem[h.id].n || 0);
+    recheck = null; save(); syncSoon(); render(); toast(`Changed to ${score}/5`);
+  });
 }
 function finishSurprise() {
   const it = sess.item, d = today();
   if (sess.score > 0) applyGrade(it.id, sess.score);
-  S.history.push({ d, type: "surprise", id: it.id, fmt: it.fmt, score: sess.score || null, xp: sess.gained, kind: "practice", at: Date.now(), u: uid() });
+  S.history.push({ d, type: "surprise", id: it.id, fmt: it.fmt, score: sess.score || null, xp: sess.gained, kind: "practice", at: Date.now(), u: uid(), ...(it.fmt === "say" ? { ans: (sess.sp || {}).ans || "" } : {}) });
+  S.spDraft = null;
   sess.finished = true; S.xp = deriveXP(); syncSoon();
 }
 function surpriseStrip() {
@@ -1906,8 +1966,8 @@ function bindMoves() {
 function bindSurprise() {
   const sp = sess && sess.sp; if (!sp) return;
   $$("[data-sppick]").forEach(b => b.onclick = () => { sp.pick = sess.item.fmt === "quiz" ? +b.dataset.sppick : b.dataset.sppick; save(); render(); });
-  const a = $("#spAns"); if (a) a.oninput = () => { sp.ans = a.value; save(); };
-  const rv = $("[data-spreveal]"); if (rv) rv.onclick = () => { sp.reveal = true; save(); render(); };
+  // Kept on the phone, so your answer is still there if iOS reloads the app while you're off in the AI app.
+  if ($(".aicheck")) bindAiCheck({ id: sess.item.id, scene: sess.item.scene, ask: sess.item.ask }, sp, () => { S.spDraft = { d: today(), id: sess.item.id, sp }; save(); }, score => { sess.score = score; award(itemSkills(sess.item), 10); advance(); });
   $$("[data-spdone]").forEach(b => b.onclick = () => { sess.score = +b.dataset.spdone; award(itemSkills(sess.item), 10); advance(); });
 }
 // Real-world record for Progress: techniques you've used for real, and which are Owned.
