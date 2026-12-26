@@ -367,6 +367,19 @@ const NARRATORS = { heart: { name: "Heart · warm, female", dir: "" }, michael: 
   addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; measure(true); } else measure(false); });
   if (!max) document.documentElement.style.setProperty("--sab", "0px");
 })();
+// Keep the bottom tab bar glued to the bottom of what's on screen. On recent iOS the layout viewport (what
+// position:fixed uses) can drift from the visible screen while you scroll, so the bar crept upward. Measure the
+// gap on every scroll/resize and shift the bar by it. Paused while typing, when the keyboard owns the bottom.
+(function pinBottomBar() {
+  const vv = window.visualViewport; if (!vv) return;
+  const R = document.documentElement.style;
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  const fix = () => { let b = typing() ? 0 : Math.round(vv.offsetTop + vv.height - innerHeight); if (Math.abs(b) < 2) b = 0; R.setProperty("--vvb", b + "px"); };
+  let q = 0; const soon = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fix); };
+  vv.addEventListener("resize", soon); vv.addEventListener("scroll", soon); addEventListener("scroll", soon, { passive: true });
+  document.addEventListener("focusin", soon); document.addEventListener("focusout", () => { soon(); setTimeout(fix, 350); setTimeout(fix, 800); });
+  addEventListener("pageshow", soon); document.addEventListener("visibilitychange", soon); fix();
+})();
 const player = new Audio(); player.preload = "none";
 // List of recorded clips per voice (audio/index.json, rebuilt whenever narration is added).
 let CLIPS = null;
