@@ -370,16 +370,17 @@ const NARRATORS = { heart: { name: "Heart · warm, female", dir: "" }, michael: 
 // Keep the bottom tab bar glued to the bottom of what's on screen. On recent iOS the layout viewport (what
 // position:fixed uses) can drift from the visible screen while you scroll, so the bar crept upward. Measure the
 // gap on every scroll/resize and shift the bar by it. Paused while typing, when the keyboard owns the bottom.
-(function pinBottomBar() {
-  const vv = window.visualViewport; if (!vv) return;
-  const R = document.documentElement.style;
-  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
-  const fix = () => { let b = typing() ? 0 : Math.round(vv.offsetTop + vv.height - innerHeight); if (Math.abs(b) < 2) b = 0; R.setProperty("--vvb", b + "px"); };
-  let q = 0; const soon = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fix); };
-  vv.addEventListener("resize", soon); vv.addEventListener("scroll", soon); addEventListener("scroll", soon, { passive: true });
-  document.addEventListener("focusin", soon); document.addEventListener("focusout", () => { soon(); setTimeout(fix, 350); setTimeout(fix, 800); });
-  addEventListener("pageshow", soon); document.addEventListener("visibilitychange", soon); fix();
-})();
+(function pinBar(){const vv=window.visualViewport, R=document.documentElement;
+  // The bottom bar is plain position:fixed and never moves while you scroll. The one exception: iOS 26 can leave fixed bars
+  // at the old keyboard line after the keyboard closes, so only then (until your next touch or scroll) is the bar nudged to the screen edge.
+  const edit=()=>{const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
+  let fixing=false; const set=b=>R.style.setProperty("--vvb",b+"px");
+  const fix=()=>{R.classList.toggle("kb",edit()); if(!fixing||edit()||!vv){set(0); return} let b=Math.round(vv.offsetTop+vv.height-innerHeight); if(Math.abs(b)<2||Math.abs(b)>420) b=0; set(b)};
+  const done=()=>{if(fixing){fixing=false; set(0)}};
+  document.addEventListener("focusin",fix);
+  document.addEventListener("focusout",()=>{fixing=true; setTimeout(fix,60); setTimeout(fix,350); setTimeout(fix,800)});
+  if(vv) vv.addEventListener("resize",()=>{if(fixing) fix()});
+  addEventListener("touchstart",done,{passive:true}); addEventListener("wheel",done,{passive:true}); set(0)})();
 const player = new Audio(); player.preload = "none";
 // List of recorded clips per voice (audio/index.json, rebuilt whenever narration is added).
 let CLIPS = null;

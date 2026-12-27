@@ -587,3 +587,6 @@ html,body{overscroll-behavior-y:none}
   .tabs{transform:translate3d(0,var(--vvb,0px),0);will-change:transform}
   .toast{bottom:calc(var(--tabh) + 22px + var(--sab, env(safe-area-inset-bottom)) - var(--vvb,0px))}
 }
+
+html.kb .tabs{visibility:hidden;pointer-events:none}
+@media (min-width:1100px){html.kb .tabs{visibility:visible;pointer-events:auto}}
