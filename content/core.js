@@ -5,6 +5,9 @@ window.IX = {
     const base = this.lib.filter(l => l.sk === sk).length;
     arr.forEach((x, j) => { const i = base + j; this.lib.push(Object.assign({ sk, id: sk + (i + 1), tier: i < 8 ? 1 : i < 16 ? 2 : 3 }, x)); });
   },
+  qx: {}, qfx: {},
+  quizx(obj) { Object.assign(this.qx, obj); },
+  quizxFix(obj) { Object.assign(this.qfx, obj); },
   vars: {},
   variants(obj) { this.vars = obj; },
   moreVariants(obj) { for (const [id, arr] of Object.entries(obj)) this.vars[id] = (this.vars[id] || []).concat(arr); },

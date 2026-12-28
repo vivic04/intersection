@@ -90,6 +90,18 @@ function pathPick() {
 }
 function syncPos() { S.pos = QUEUE.filter(qDone).length; return S.pos; }
 const T = id => IX.lib.find(l => l.id === id);
+// Quiz levels: 1 = the original recall check, 2 = apply it to a real situation, 3 = judgment (near misses, subtle misuse).
+// The first check after learning is level 2; a right answer moves the technique up, a miss at level 3 drops it back to 2.
+function qSet(t) {
+  if (t._qs) return t._qs;
+  const fx = IX.qfx || {}, x = ((IX.qx || {})[t.t] || []).map(a => { const o = a[2].slice(), k = t.t + "|" + a[0]; if (fx[k]) o[a[3]] = fx[k]; return { l: a[0], q: a[1], o, a: a[3], w: a[4] }; });
+  return (t._qs = { base: t.q.map(a => ({ l: 1, q: a[0], o: a[1], a: a[2], w: a[3] })), x });
+}
+function qFor(t, lvl) { const s = qSet(t); if (!s.x.length) return s.base[lvl >= 2 && s.base[1] ? 1 : 0]; return s.x.find(q => q.l === lvl) || s.x[0]; }
+const qLvl = id => ((S.qlv || {})[id]) || 2;
+function qResult(id, lvl, ok) { S.qlv = S.qlv || {}; S.qlv[id] = ok ? Math.min(3, lvl + 1) : (lvl >= 3 ? 2 : lvl); }
+function qOrder(n, seed) { const rnd = seeded(seed), o = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
+const LVL = ["", "Recall", "Apply", "Judgment"];
 const CH = id => IX.ch.find(c => c.id === id);
 
 /* ============ Checkpoints (v32) ============ */
@@ -196,6 +208,7 @@ function mergeStates(L, R) {
   const better = (a, b) => (!a ? b : !b ? a : ((b.n || 0) > (a.n || 0) || ((b.n || 0) === (a.n || 0) && (b.at || b.due || "") > (a.at || a.due || ""))) ? b : a);
   for (const f of ["mem", "reviews"]) { M[f] = M[f] || {}; for (const [k, v] of Object.entries(R[f] || {})) M[f][k] = better(M[f][k], v); }
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
+  M.qlv = M.qlv || {}; for (const [k, v] of Object.entries(R.qlv || {})) M.qlv[k] = Math.max(M.qlv[k] || 0, v); // quiz level per technique
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
   for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (!a.done && !m.done && (m.mt || 0) > (a.mt || 0))) ms.set(m.key, m); }
   M.missions = [...ms.values()].sort((a, b) => (a.key > b.key ? 1 : -1)).slice(-500);
@@ -811,7 +824,7 @@ function finishSession() {
     if (!it.direct) S.mem[it.id].vi = (S.mem[it.id].vi || 0) + 1;
     if (/^v\d+$/.test(it.v)) S.mem[it.id].vp = (S.mem[it.id].vp || 0) + 1;
   } else if (it.v && /^v\d+$/.test(it.v)) S.mem[it.id] = Object.assign(S.mem[it.id] || { m: 0, int: 1, n: 0, due: today() }, { vp: 1 });
-  else if (it.type === "learn" && !S.mem[it.id]) S.mem[it.id] = { m: sess.quizPick === T(it.id).q[0][2] ? 35 : 20, int: 1, n: 0, due: addDays(d, 1) };
+  else if (it.type === "learn" && !S.mem[it.id]) S.mem[it.id] = { m: sess.quizPick != null && sess.quizPick === qFor(T(it.id), sess.quizLvl || 2).a ? 35 : 20, int: 1, n: 0, due: addDays(d, 1) };
   if (sess.kind !== "practice") {
     if (it.redo) { S.lastMain = "redo"; S.redoRun = (S.redoRun || 0) + 1; S.newRun = 0; }
     else { S.lastMain = "new"; S.redoRun = 0; S.newRun = (S.newRun || 0) + 1; }
@@ -1223,13 +1236,13 @@ function sessionView() {
 }
 function reviewStep() {
   const id = sess.reviews[sess.ri], t = T(id), r = S.reviews[id];
-  if (sess.revQi == null) sess.revQi = (r && r.n % 2 === 0) ? 1 : 0;
-  const q = t.q[sess.revQi];
-  const rnd = seeded(hash(id + today())); const order = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  if (sess.revQi == null) { const L = qLvl(id); sess.revQi = L === 3 && r && r.n % 3 === 2 ? 2 : L; } // at the top level, every third review mixes in level 2
+  const q = qFor(t, sess.revQi);
+  const order = qOrder(q.o.length, hash(id + today()));
   const p = sess.revPick;
-  return `<div class="eyebrow">Quick review · ${esc(t.t)}</div><h2 style="--k:var(--${t.sk})">${esc(q[0])}</h2>
-    <div class="opts" style="--k:var(--${t.sk})">${order.map(i => { let c = ""; if (p != null) { if (i === q[2]) c = "right"; else if (i === p) c = "wrong"; } return `<button class="opt ${c}" data-rev="${i}" ${p != null ? "disabled" : ""}>${esc(q[1][i])}</button>`; }).join("")}</div>
-    ${p != null ? `<p class="why" style="--k:var(--${t.sk})"><b>${p === q[2] ? "Right. +5 xp" : "Not quite."}</b> ${esc(q[3])}</p><button class="btn wide" data-next>Continue</button>` : ""}`;
+  return `<div class="eyebrow">Quick review · ${esc(t.t)} · ${LVL[q.l]}</div><h2 style="--k:var(--${t.sk})">${esc(q.q)}</h2>
+    <div class="opts" style="--k:var(--${t.sk})">${order.map(i => { let c = ""; if (p != null) { if (i === q.a) c = "right"; else if (i === p) c = "wrong"; } return `<button class="opt ${c}" data-rev="${i}" ${p != null ? "disabled" : ""}>${esc(q.o[i])}</button>`; }).join("")}</div>
+    ${p != null ? `<p class="why" style="--k:var(--${t.sk})"><b>${p === q.a ? "Right. +5 xp" : "Not quite."}</b> ${esc(q.w)}</p><button class="btn wide" data-next>Continue</button>` : ""}`;
 }
 function learnStep() {
   const t = T(sess.item.id);
@@ -1243,12 +1256,12 @@ function learnStep() {
     <button class="btn wide" data-next>Quick check →</button>`;
 }
 function quizStep() {
-  const t = T(sess.item.id), q = t.q[0];
-  const rnd = seeded(hash(t.id)); const order = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const t = T(sess.item.id); if (sess.quizLvl == null) sess.quizLvl = 2; const q = qFor(t, sess.quizLvl);
+  const order = qOrder(q.o.length, hash(t.id + today()));
   const p = sess.quizPick;
-  return `<div class="eyebrow">Scenario check</div><h2>${esc(q[0])}</h2>
-    <div class="opts">${order.map(i => { let c = ""; if (p != null) { if (i === q[2]) c = "right"; else if (i === p) c = "wrong"; } return `<button class="opt ${c}" data-quiz="${i}" ${p != null ? "disabled" : ""}>${esc(q[1][i])}</button>`; }).join("")}</div>
-    ${p != null ? `<p class="why"><b>${p === q[2] ? "Right. +10 xp" : "Not quite. +3 xp"}</b> ${esc(q[3])}</p><button class="btn wide" data-next>Drill →</button>` : ""}`;
+  return `<div class="eyebrow">Scenario check · ${LVL[q.l]}</div><h2>${esc(q.q)}</h2>
+    <div class="opts">${order.map(i => { let c = ""; if (p != null) { if (i === q.a) c = "right"; else if (i === p) c = "wrong"; } return `<button class="opt ${c}" data-quiz="${i}" ${p != null ? "disabled" : ""}>${esc(q.o[i])}</button>`; }).join("")}</div>
+    ${p != null ? `<p class="why"><b>${p === q.a ? "Right. +10 xp" : "Not quite. +3 xp"}</b> ${esc(q.w)}</p><button class="btn wide" data-next>Drill →</button>` : ""}`;
 }
 function drillStep() {
   const t = T(sess.item.id);
@@ -1643,7 +1656,7 @@ function bindSession() {
   $$("[data-next]").forEach(b => b.onclick = advance);
   $$("[data-rev]").forEach(b => b.onclick = () => {
     const id = sess.reviews[sess.ri], t = T(id), r = S.reviews[id] || { int: 2, n: 0 };
-    const ok = +b.dataset.rev === t.q[sess.revQi][2];
+    const qq = qFor(t, sess.revQi), ok = +b.dataset.rev === qq.a; qResult(id, qq.l, ok);
     sess.revPick = +b.dataset.rev;
     r.n = (r.n || 0) + 1;
     if (ok) { r.int = Math.min(180, Math.round(r.int * 2.5)); award(t.sk, 5); } else { r.int = 2; }
@@ -1651,8 +1664,8 @@ function bindSession() {
     r.due = addDays(today(), r.int); S.reviews[id] = r; save(); render();
   });
   $$("[data-quiz]").forEach(b => b.onclick = () => {
-    const t = T(sess.item.id), i = +b.dataset.quiz; sess.quizPick = i;
-    award(t.sk, i === t.q[0][2] ? 10 : 3); save(); render();
+    const t = T(sess.item.id), i = +b.dataset.quiz, qq = qFor(t, sess.quizLvl || 2); sess.quizPick = i; qResult(t.id, qq.l, i === qq.a);
+    award(t.sk, i === qq.a ? 10 : 3); save(); render();
   });
   const ans = $("#ans"); if (ans) ans.oninput = () => { if (curStep() === "grade" && sess.item.type !== "learn") sess.transcript = ans.value; else sess.draft = ans.value; save(); };
   $$("[data-ff]").forEach(ta => ta.oninput = () => { sess.formVals = sess.formVals || {}; sess.formVals[ta.dataset.ff] = ta.value; save(); });
@@ -1861,11 +1874,13 @@ function surpriseStep() {
   const head = `<div class="eyebrow">⚡ Surprise${it.replay ? " · a moment you missed" : ""}</div>`;
   const scene = `<p class="spscene">${esc(it.scene)}</p>`;
   if (it.fmt === "quiz") {
-    const q = t.q[dayHash("q" + today()) % t.q.length];
-    if (sp.pick == null) return head + `<h2>${esc(q[0])}</h2><div class="opts">${q[1].map((o, i) => `<button class="opt" data-sppick="${i}">${esc(o)}</button>`).join("")}</div>`;
-    const ok = sp.pick === q[2];
-    return head + `<h2>${esc(q[0])}</h2><div class="opts">${q[1].map((o, i) => `<div class="opt ${i === q[2] ? "right" : i === sp.pick ? "wrong" : ""}">${esc(o)}</div>`).join("")}</div>
-      <p class="${ok ? "good" : ""}"><b>${ok ? "Right." : "Not quite."}</b> ${esc(q[3])}</p><p class="small muted">From: ${esc(t.t)}</p>
+    if (sp.lvl == null) sp.lvl = qLvl(it.id);
+    const q = qFor(t, sp.lvl), order = qOrder(q.o.length, dayHash("sq" + today()));
+    if (sp.pick == null) return head + `<h2>${esc(q.q)}</h2><div class="opts">${order.map(i => `<button class="opt" data-sppick="${i}">${esc(q.o[i])}</button>`).join("")}</div>`;
+    const ok = sp.pick === q.a;
+    if (!sp.scored) { sp.scored = 1; qResult(it.id, q.l, ok); }
+    return head + `<h2>${esc(q.q)}</h2><div class="opts">${order.map(i => `<div class="opt ${i === q.a ? "right" : i === sp.pick ? "wrong" : ""}">${esc(q.o[i])}</div>`).join("")}</div>
+      <p class="${ok ? "good" : ""}"><b>${ok ? "Right." : "Not quite."}</b> ${esc(q.w)}</p><p class="small muted">From: ${esc(t.t)}</p>
       <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
   }
   if (it.fmt === "pair" && T(it.alt)) {

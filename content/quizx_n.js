@@ -1,0 +1,74 @@
+IX.quizx({
+"BATNA": [
+ [2,"A startup offers you a job. Your BATNA is…",["The salary you'd like to get from the startup","Staying at TD in your current role, with its real pay and growth","The highest salary you've seen posted online","Whatever offer the startup makes after you push"],1,"Your BATNA is what you'll do if this deal fails. It's real and available, not a wish."],
+ [3,"How do you most strengthen your position before a negotiation?",["Practise sounding confident and firm","Improve your BATNA, like getting a second offer","Learn the other side's personal background","Prepare a long list of demands"],1,"A better walk-away option gives you real leverage. Confidence without it is a bluff."]],
+"Interests, not positions": [
+ [2,"Two teams both want the same intern. What's the interests move?",["Split the intern's time 50/50","Ask each team what they need the intern to achieve","Give the intern to the team that asked first","Let the intern choose which team"],1,"Positions clash ('I want them'). Interests (data work vs. a demo) might both fit."],
+ [3,"Which question best uncovers interests?",["What's your final number?","What would this let you do?","Why won't you accept our offer?","Can you be more flexible?"],1,"Asking what it would let them do reveals the need behind the position."]],
+"Expand the pie": [
+ [2,"Negotiating your start date and salary. What's expanding the pie?",["Push harder on salary alone","Trade an earlier start for a signing bonus","Accept whatever they offer first","Ask for more vacation instead of salary"],1,"Trading items you value differently creates value for both. Single-issue haggling just splits it."],
+ [3,"What's the first sign you're in a fixed-pie trap?",["You're discussing more than one issue","Every point feels like I win, you lose","You're both being friendly","The negotiation is taking a long time"],1,"When it's all win-lose on one dimension, look for other things to trade."]],
+"Anchoring": [
+ [2,"A recruiter asks your salary expectation first. What's the anchoring move?",["Say 'I'm open, what's the range?' and wait","Name an ambitious but defensible number with a reason","Name your minimum so they don't lowball you","Say you'll accept the market average"],1,"The first number anchors the talks. Make it ambitious and backed by data."],
+ [3,"The other side anchors absurdly high. Best response?",["Counter with an equally extreme number","Don't engage with it; reframe around your criteria","Meet them in the middle quickly","Accept it to avoid conflict"],1,"Countering an extreme anchor validates it. Re-anchor on objective criteria instead."]],
+"Calibrated questions": [
+ [2,"A vendor won't move on price. Best calibrated question?",["Can you lower the price?","How am I supposed to fit this in my budget?","Why is your price so high?","Is this really your best offer?"],1,"'How' questions make them solve your problem. Yes/no and 'why' invite defence."],
+ [3,"Why avoid 'why' in calibrated questions?",["It's too short to be useful","It often sounds accusing and makes people defensive","It doesn't get any information","It's too informal for business"],1,"'Why did you…' sounds like an accusation. 'What' and 'how' get the same info more safely."]],
+"Labeling and mirroring": [
+ [2,"The hiring manager says 'Budget is really tight this year.' Best mirror?",["I understand completely.","Really tight?","So you can't pay more?","That must be hard."],1,"A mirror repeats the last few words as a question. It gets them to say more."],
+ [3,"Which is a good label?",["You're being unreasonable","It sounds like you're under pressure from finance","I feel that you don't trust me","You need to calm down"],1,"A label names their feeling with 'It sounds like…', without judging. The others accuse or are about you."]],
+"Multiple equivalent offers": [
+ [2,"Negotiating a contract with a supplier. What's the MESO move?",["Make one firm offer and stand by it","Offer three packages you'd be equally happy with","Ask them to make all the offers","Offer one package with optional extras"],1,"Several equal offers show flexibility and reveal what they value most."],
+ [3,"What do you learn when they pick one of your MESOs?",["That they wanted the cheapest one","Which issues matter most to them","That you offered too much","Nothing useful; it's just a choice"],1,"Their pick shows their priorities, which helps you shape the final deal."]],
+"Trade, don't give": [
+ [2,"They ask you to cut your price 10%. Best response?",["Agree to keep the deal moving","If I cut 10%, can we extend to two years?","Refuse without discussion","Offer 5% instead"],1,"Never give something for nothing. Ask for something in return."],
+ [3,"Why does giving concessions for free hurt you?",["It makes the deal take longer","It signals more is available and lowers the value of each concession","It's against negotiation rules","It upsets your own team"],1,"Free concessions teach them to keep asking. Trading keeps each one valuable."]],
+"ZOPA and reservation price": [
+ [2,"Your minimum salary is $90K. Their maximum is $100K. What's the ZOPA?",["$90K to $100K","Anything above $100K","Anything below $90K","There is no ZOPA here"],0,"The ZOPA is the overlap between your minimum and their maximum."],
+ [3,"How should you treat your reservation price?",["Share it early to build trust","Keep it private and don't let the talks push you below it","Change it during the negotiation if they push","Base it only on what you'd like to earn"],1,"Your walk-away point protects you. Revealing it invites them to aim right there."]],
+"Objective criteria": [
+ [2,"They say your salary ask is too high. Best objective-criteria response?",["That's what I need to pay my bills","Here's the market data for this role in Toronto","Other people here earn more than this","I deserve it based on my effort"],1,"External standards like market data are hard to dismiss. Needs and effort feel personal."],
+ [3,"What if both sides bring different objective criteria?",["Pick whichever one favours you","Agree on which standard is fairest before discussing numbers","Average the two numbers","Drop criteria and negotiate on feelings"],1,"Agree on the fair standard first; the number follows more easily."]],
+"Separate the people from the problem": [
+ [2,"A colleague is frustrated in a budget negotiation. Best move?",["Point out that their emotions are getting in the way","Acknowledge the frustration, then work on the problem together","Ignore it and stick to the facts","End the meeting until they calm down"],1,"Deal with the relationship and the problem separately. Acknowledge feelings, then solve together."],
+ [3,"What's the biggest sign you've mixed people and problem?",["You're discussing the problem in detail","You're attacking them to push your point","You're both taking notes","You're asking a lot of questions"],1,"Hard on the problem, soft on the person. Attacking them derails both."]],
+"Accusation audit": [
+ [2,"You're about to ask your manager for a promotion. Best accusation audit?",["Start by listing your achievements","You might think it's too soon, or that I'm overreaching…","Ask what they think of your performance","Say you'll leave if you don't get it"],1,"Naming the negatives they might be thinking disarms them early."],
+ [3,"What's the risk with an accusation audit?",["It always makes people angry","Overdoing it and putting ideas in their head they didn't have","It takes too long to prepare","It only works in writing"],1,"Keep it to what they're likely already thinking. Listing every possible negative can backfire."]],
+"Aim for 'That's right'": [
+ [2,"What usually triggers 'That's right' from the other side?",["Agreeing with all their points","Summarising their view so well they feel understood","Giving them what they want","Asking them a direct yes/no question"],1,"A full summary of their position, in their terms, makes them feel heard."],
+ [3,"Why is 'You're right' a weaker result than 'That's right'?",["It's less polite","It often means 'stop talking', not real agreement","It means they're agreeing with you","It's harder to get"],1,"'You're right' can be a brush-off. 'That's right' means they feel understood."]],
+"Concession patterns": [
+ [2,"You're conceding on price. Which pattern signals you're near your limit?",["$10K, then $10K, then $10K","$10K, then $5K, then $2K","$2K, then $5K, then $10K","One big $20K concession at once"],1,"Shrinking steps signal you're running out of room. Equal or growing steps invite more pushing."],
+ [3,"Why avoid one big concession early?",["It makes you look generous","It leaves no room to move later and sets high expectations","It speeds up the deal too much","It's against company policy"],1,"Give in small, shrinking steps so you have room left and they see the limit."]],
+"Negotiating a job offer": [
+ [2,"You get a verbal offer. What's the best first move?",["Accept on the spot to show enthusiasm","Thank them, show excitement, and ask for it in writing with time to review","Reject it to get a better offer","Ask immediately for 20% more"],1,"Show interest, get the details in writing, and take time before negotiating."],
+ [3,"Which is usually most negotiable in a big company offer?",["The job title","Signing bonus or start date","Company-wide benefits","The salary band for the level"],1,"Bands and benefits are often fixed. Signing bonuses and start dates usually have flex."]],
+"Spotting hardball tactics": [
+ [2,"They say 'This offer expires in 24 hours.' Best response?",["Accept right away so you don't lose it","Ask what's driving the deadline and ask for reasonable time","Reject it because of the pressure","Ignore the deadline completely"],1,"Artificial deadlines are a pressure tactic. Name it calmly and ask for time."],
+ [3,"'Good cop, bad cop' is happening. Best counter?",["Play along and side with the good cop","Name the tactic lightly and focus on the substance","Get angry at the bad cop","Bring your own bad cop"],1,"Naming it takes away its power. Stay on the merits."]],
+"Tactical silence": [
+ [2,"You name your number and they go quiet. What should you do?",["Fill the silence by explaining your reasoning","Stay quiet and let them respond","Lower your number to break the tension","Ask if they're still there"],1,"Silence is pressure. The first person to fill it often concedes."],
+ [3,"When is silence least effective?",["After you make an offer","Over email, where silence just looks like no reply","After they make an offer","When they ask a hard question"],1,"In writing, silence reads as unresponsive. It works best face to face or on a call."]],
+"Go to the balcony": [
+ [2,"Mid-negotiation, they say something that makes you angry. What's going to the balcony?",["Respond firmly so they know you're upset","Pause and step back mentally before replying","End the negotiation immediately","Match their tone so you seem strong"],1,"Step back to see the bigger picture. Reacting in anger usually hurts your position."],
+ [3,"What's a practical way to go to the balcony in a live meeting?",["Raise your voice to take control","Say 'Let me make sure I understand' and summarise","Change the subject","Leave the room without explanation"],1,"Summarising buys time to think without seeming weak."]],
+"Build a golden bridge": [
+ [2,"Your manager is stuck on an old plan. What's building a golden bridge?",["Prove their plan is wrong with data","Make it easy for them to say yes and save face","Escalate to their manager","Wait until the plan fails"],1,"Help them move without losing face. Involve them and frame it as building on their idea."],
+ [3,"What blocks a golden bridge most often?",["Too many options on the table","Forcing them to admit they were wrong","Including them in the solution","Giving them credit for the idea"],1,"If saying yes means looking foolish, they'll resist. Remove the loss of face."]],
+"Contingent agreements": [
+ [2,"You think a project will succeed; your manager doubts it. What's a contingent agreement?",["Keep arguing until one of you gives in","Agree: if it hits X by March, it gets more funding","Let the manager decide","Drop the project"],1,"Bet on the future. If it works, you get your way; if not, they're protected."],
+ [3,"When do contingent agreements work best?",["When both sides agree on everything","When you disagree about what will happen in the future","When there's only one issue","When you're out of time"],1,"They turn different predictions into a deal both can accept."]],
+"Ask for advice": [
+ [2,"You need buy-in from a skeptical director. Best approach?",["Send them your final plan to approve","Ask for their advice on the plan early","Get your manager to push them","Present it in a big meeting"],1,"Asking for advice makes them a co-author, and people support what they helped shape."],
+ [3,"Why does asking for advice beat asking for feedback?",["It's more formal","Advice makes people think forward and engage; feedback invites critique","Feedback takes too long","Advice is easier to ignore"],1,"Advice is forward-looking and collaborative. Feedback can make people look for flaws."]],
+"Set up the table": [
+ [2,"Before negotiating a partnership with a university, what's setting up the table?",["Prepare your opening offer","Make sure the right people, issues and order are in place","Book a nice meeting room","Research the university's history"],1,"Who's involved, what's on the table and the sequence often decide the outcome."],
+ [3,"What's a sign the table is set up badly?",["Too many issues to discuss","The person who can say yes isn't involved","The meeting is too short","Both sides are friendly"],1,"Negotiating with someone who can't decide wastes time."]],
+"Fairness matters": [
+ [2,"A recruiter offers less than another new hire got. What fairness angle helps?",["Demand the same immediately","Point out you'd like to be paid in line with peers at your level","Threaten to tell others","Accept and stay quiet"],1,"Appeal to fairness with a reasonable comparison. People care about fair process."],
+ [3,"What's the ultimatum game teach us?",["People always take the highest offer","People reject unfair offers even if it costs them","Fairness doesn't matter in business","The first offer is usually fair"],1,"People will walk away from a deal they see as unfair, even at their own cost."]],
+"Deadlines and walking away": [
+ [2,"You have a strong BATNA and the talks are stuck. What's the walk-away move?",["Keep negotiating until they agree","Calmly say you'll take your alternative if you can't reach a deal","Threaten them angrily","Concede everything to close"],1,"A credible walk-away shows your limit. Do it calmly."],
+ [3,"Who benefits most from a deadline?",["The side with a stronger BATNA","The side that sets the deadline","Both sides equally","Neither side"],0,"A deadline hurts whoever needs the deal more. A strong BATNA lets you wait."]]
+});
