@@ -36,6 +36,11 @@ function flowerSvg(x, y, s) {
   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g fill="#FFF6DF" stroke="var(--bg)" stroke-width="1">${[0, 1, 2, 3, 4].map(a => `<path d="M0 0C-6.4 -3 -6.6 -11 0 -13C6.6 -11 6.4 -3 0 0Z" transform="rotate(${a * 72})"/>`).join("")}</g><circle r="3.4" fill="var(--e)"/></g>`;
 }
 let petSpin = 0;
+// Today's face: party once the play is done (unless it's a rough day), otherwise the mood you picked.
+function todayFace() {
+  const d = today(), m = dayOf(d).m, done = !!S.log[d], resume = S.cur && S.cur.date === d && !S.cur.finished;
+  return done && !resume && m !== 3 ? "party" : m != null ? ["sharp", "good", "sleepy", "soft"][m] : daySince() >= 3 ? "sleepy" : "good";
+}
 const miniFace = mood => `<svg class="mini" width="30" height="30" viewBox="38 38 74 74" aria-hidden="true"><circle cx="75" cy="75" r="33" fill="${HEAD[mood] || HEAD.good}"/>${(FACE[mood] || FACE.good)()}</svg>`;
 function pet(mood = "good", size = 88, tap = false) {
   const face = (FACE[mood] || FACE.good)();
@@ -122,7 +127,7 @@ function todayView() {
   const item = resume ? resume.item : moodItem(m), sks = itemSkills(item), fs = focusSkill(), k = fs || sks[0];
   const away = daySince();
   const hello = done && !resume && m !== 3 ? "Look at you go" : m === 0 ? "Look who's sharp" : m === 2 ? "Oof. Long night?" : m === 3 ? "Go easy today" : away >= 3 ? "Oh hey, you're back" : hr < 12 ? "Morning, you" : hr < 17 ? "Hey, you" : "Evening, you";
-  const face = done && !resume && m !== 3 ? "party" : m != null ? ["sharp", "good", "sleepy", "soft"][m] : away >= 3 ? "sleepy" : "good";
+  const face = todayFace();
   const focusDay = fs && S.focus ? Math.min(FOCUS_DAYS, dayGap(S.focus.start, d) + 1) : 0;
   const label = fs ? `${SKW[fs]} week, day ${focusDay}` : SKW[k];
   const rest = m === 3 && !done && !resume;
@@ -320,7 +325,7 @@ function letterData() {
 }
 function letterView() {
   const L = letterData(), key = addDays(L.ws, 7), box = (t, x) => x ? `<section class="panel"><h3>${t}</h3><p>${esc(x)}</p></section>` : "";
-  return `${closeBar()}<header class="dayhead"><div><div class="sub">Sunday letter</div><h1>${L.head}</h1></div>${pet("good", 84, true)}</header><p class="lead">${esc(L.intro)}</p>
+  return `${closeBar()}<header class="dayhead"><div><div class="sub">Sunday letter</div><h1>${L.head}</h1></div>${pet(todayFace(), 84, true)}</header><p class="lead">${esc(L.intro)}</p>
   ${box("What worked", L.good)}${box("What didn't", L.bad)}${box("A call you made", L.call)}
   <section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>One change for next week</span></div><h2>${esc(L.change)}</h2><button class="btn go" data-let="1">Do it</button><button class="link" data-let="0">Leave it</button></section>`;
 }
@@ -343,7 +348,7 @@ function noticed() {
 function youTop() {
   const wk = Math.max(1, Math.ceil(dayGap(S.started || Object.keys(S.log).sort()[0] || today(), today()) / 7)), pats = noticed(), due = callsDue().length, tl = takesLive();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)), blooms = ORDER.filter(k => growth(k).bloom).length, started = ORDER.filter(k => growth(k).got).length;
-  return `<header class="dayhead"><div><div class="sub">After ${wk} week${wk > 1 ? "s" : ""}</div><h1>Look at you go</h1></div>${pet("sharp", 92, true)}</header>
+  return `<header class="dayhead"><div><div class="sub">After ${wk} week${wk > 1 ? "s" : ""}</div><h1>Look at you go</h1></div>${pet(todayFace(), 92, true)}</header>
   <section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
     <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>
   <section class="panel"><div class="row2"><h3>Your six petals</h3><span class="small muted">${blooms ? `${blooms} in flower` : `${started} of 6 growing`}</span></div>
