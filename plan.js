@@ -154,7 +154,10 @@ function lastNote(match) {
 function allNotes() {
   const a = repsOf().filter(r => r.note).map(r => ({ d: r.d, at: r.at, g: r.g, label: REP[r.g] ? REP[r.g].one : "Practice", note: r.note, o: r.o }));
   const b = moveLogs().filter(h => h.note && T(h.id)).map(h => ({ d: h.d, at: h.at, id: h.id, label: T(h.id).t, note: h.note, o: h.o }));
-  return a.concat(b).sort((x, y) => (y.at || 0) - (x.at || 0));
+  // Lessons you add yourself, and the "fix this" note from live case rounds.
+  const c = (S.lessons || []).filter(l => !l.gone && l.note).map(l => ({ d: l.d, at: l.at, id: l.id || null, label: l.about || "Your lesson", note: l.note, mine: l.u }));
+  const e = (S.history || []).filter(h => h.type === "case" && h.mode === "live" && h.fix).map(h => ({ d: h.d, at: h.at, label: "Live case" + (typeof caseData === "function" && caseData(h.cid) ? " · " + caseData(h.cid).title : ""), note: h.fix }));
+  return a.concat(b, c, e).sort((x, y) => (y.at || 0) - (x.at || 0));
 }
 function lastTimeHtml(n) { return n ? `<p class="lasttime"><b>Last time, ${fmtDay(n.d)}:</b> ${esc(n.note)}</p>` : ""; }
 // Shown inside a play when you've used this technique in real life before.

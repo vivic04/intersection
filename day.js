@@ -391,24 +391,42 @@ function storiesView() {
     ${["What was the problem?", "What did you decide or do?", "What changed?"].map((l, i) => `<div class="field"><label for="st${i}">${l}</label><input type="text" id="st${i}" value="${esc(E.b[i] || "")}" placeholder="One short line"></div>`).join("")}
     <div class="field"><label for="stG">Good for questions about</label><input type="text" id="stG" value="${esc(E.g || "")}" placeholder="ownership, ambiguity"></div>
     <p class="small muted">Leave out anything confidential from work.</p><div class="btnrow"><button class="btn go" data-stsave>Save</button><button class="btn ghost" data-stcancel>Cancel</button></div>${E.u ? `<button class="link small" data-stdel>Delete story</button>` : ""}</section>` : `<button class="btn go wide" data-stnew>Add a story</button>`;
-  return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}${form}
+  return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}
+  <p class="small muted">Your interview answers, three lines each. Practise one when your plan asks for a story, and run through them before a mock or interview.</p>${form}
   ${list.map(s => { const full = s.b.filter(Boolean).length === 3; return `<section class="panel"><small class="ststat ${full ? "ok" : ""}">${!full ? "Good plot, no ending yet" : s.told ? `Ready for interviews, told ${s.told === 1 ? "once" : s.told + " times"}` : "Ready to practise"}</small><h2>${esc(s.t)}</h2>
     <ol class="stl">${s.b.map((b, i) => b ? `<li>${esc(b)}</li>` : `<li class="muted">${["The problem", "What you did", "What changed"][i]}?</li>`).join("")}</ol>${s.g ? `<p class="small muted">Good for: ${esc(s.g)}</p>` : ""}
     <div class="btnrow">${full ? `<button class="btn soft" data-told="${s.u}">I told it out loud</button>` : ""}<button class="btn ghost" data-stedit="${s.u}">${full ? "Edit" : "Finish it"}</button></div></section>`; }).join("")}
   ${list.length ? "" : `<p class="muted">Three lines each: the problem, what you did, what changed. Five good ones cover most interviews.</p>`}`;
 }
+let lessonOpen = false;
 function lessonsView() {
   const notes = allNotes();
+  const form = lessonOpen ? `<section class="panel"><h3>New lesson</h3>
+    <div class="field"><label for="lsN">What did you learn?</label><textarea id="lsN" placeholder="Next time a stakeholder goes vague, ask for one example before agreeing"></textarea></div>
+    <div class="field"><label for="lsA">About (optional)</label><input type="text" id="lsA" list="lsTech" placeholder="A situation or technique"><datalist id="lsTech">${IX.lib.map(t => `<option value="${esc(t.t)}">`).join("")}</datalist></div>
+    <p class="small muted">No names or confidential work details.</p><div class="btnrow"><button class="btn go" data-lssave>Save</button><button class="btn ghost" data-lscancel>Cancel</button></div></section>`
+    : `<button class="btn go wide" data-lsnew>Add a lesson</button>`;
   return `<header><div class="sub">Library</div><h1>Lessons from real life</h1></header>${libTabs()}
-  ${notes.length ? `<section class="panel">${notes.map((n, i) => `<div class="noterow"><p>${esc(n.note)}</p><small>${fmtDay(n.d)} · ${esc(n.label)}</small> <button class="link small" data-tostory="${i}">Make it a story</button></div>`).join("")}</section>` : `<p class="muted">When you use a move for real and write a note, it lands here. It also comes back the next time you practise the same thing.</p>`}`;
+  <p class="small muted">From notes on moves you used for real, plan practice, live cases, and anything you add. If one is tied to a technique, it comes back in that play.</p>${form}
+  ${notes.length ? `<section class="panel">${notes.map((n, i) => `<div class="noterow"><p>${esc(n.note)}</p><small>${fmtDay(n.d)} · ${esc(n.label)}</small> <button class="link small" data-tostory="${i}">Make it a story</button>${n.mine ? ` <button class="link small" data-lsdel="${esc(n.mine)}">Delete</button>` : ""}</div>`).join("")}</section>` : ""}`;
 }
 function bindLibTabs() {
-  $$("[data-libtab]").forEach(b => b.onclick = () => { libTab = b.dataset.libtab; storyEdit = null; render(); scrollTo(0, 0); });
+  $$("[data-libtab]").forEach(b => b.onclick = () => { libTab = b.dataset.libtab; storyEdit = null; lessonOpen = false; render(); scrollTo(0, 0); });
   const open = e => { storyEdit = e; libTab = "stories"; render(); scrollTo(0, 0); };
   const nw = $("[data-stnew]"); if (nw) nw.onclick = () => open({ t: "", b: ["", "", ""], g: "" });
   $$("[data-stedit]").forEach(b => b.onclick = () => { const s = storiesLive().find(x => x.u === b.dataset.stedit); open({ u: s.u, t: s.t, b: s.b.slice(), g: s.g }); });
   $$("[data-tostory]").forEach(b => b.onclick = () => { const n = allNotes()[+b.dataset.tostory]; open({ t: "", b: ["", "", n.note], g: n.label }); });
   const c = $("[data-stcancel]"); if (c) c.onclick = () => { storyEdit = null; render(); };
+  const ln = $("[data-lsnew]"); if (ln) ln.onclick = () => { lessonOpen = true; render(); setTimeout(() => { const t = $("#lsN"); if (t) t.focus(); }, 50); };
+  const lc = $("[data-lscancel]"); if (lc) lc.onclick = () => { lessonOpen = false; render(); };
+  const ls = $("[data-lssave]"); if (ls) ls.onclick = () => {
+    const note = $("#lsN").value.trim(), about = $("#lsA").value.trim(); if (!note) return toast("Write the lesson first");
+    const t = IX.lib.find(x => x.t.toLowerCase() === about.toLowerCase());
+    S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note, about: t ? t.t : about, id: t ? t.id : null });
+    lessonOpen = false; save(); syncSoon(); render(); toast(t ? "Saved. It'll come back in that play" : "Lesson saved");
+  };
+  $$("[data-lsdel]").forEach(b => b.onclick = () => { const l = (S.lessons || []).find(x => x.u === b.dataset.lsdel); if (!l) return; l.gone = true; l.mt = Date.now(); save(); syncSoon(); render();
+    undoToast("Lesson deleted", () => { l.gone = false; l.mt = Date.now(); save(); syncSoon(); render(); }); });
   const sv = $("[data-stsave]"); if (sv) sv.onclick = () => {
     const t = $("#stT").value.trim(); if (!t) return toast("Give it a name first");
     const v = { t, b: [0, 1, 2].map(i => $("#st" + i).value.trim()), g: $("#stG").value.trim(), mt: Date.now() }, s = storyEdit.u && S.stories.find(x => x.u === storyEdit.u);
@@ -429,7 +447,7 @@ function mergeDay(M, L, R) {
     for (const k of ["n", "tags", "nAt"]) if (an[k] !== undefined) o[k] = an[k];
     M.days[d] = o;
   }
-  for (const f of ["takes", "stories"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
+  for (const f of ["takes", "stories", "lessons"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
   M.letters = Object.assign({}, L.letters || {}); for (const [k, x] of Object.entries(R.letters || {})) if (!M.letters[k] || (x.at || 0) > (M.letters[k].at || 0)) M.letters[k] = x;
 }
 /* ---- Backup health: say so when GitHub stops accepting the key ---- */

@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "53";
+const APP_VERSION = "54";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -169,7 +169,7 @@ const blank = () => ({
   v: 1, xp: { q: 0, c: 0, e: 0, n: 0, s: 0, v: 0 }, pos: 0, learned: {}, spoken: {}, chDone: {},
   log: {}, reviews: {}, missions: [], answers: {}, history: [], cur: null,
   mem: {}, lastMain: "new", redoRun: 0, removed: [], xpDev: {}, legacyOwner: "", reps: [], repsGone: [],
-  days: {}, takes: [], stories: [], letters: {},
+  days: {}, takes: [], stories: [], letters: {}, lessons: [],
   settings: { apiKey: "", provider: "anthropic", model: "", gradeApp: "claude", rate: 1, voice: "", transcript: true, ghToken: "", gistId: "", lastSync: 0 }, started: null, savedAt: 0
 });
 let S = blank();
@@ -310,7 +310,7 @@ async function syncPull(announce) {
     if (!remote.xpDev || !Object.keys(remote.xpDev).length) {
       remote.xpDev = { legacy: remote.xp };
     }
-    const before = JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters]);
+    const before = JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters, S.lessons]);
     const keepSettings = S.settings, keepCur = S.cur, keepTree = S.treeSeen;
     const hadLocal = Object.keys(S.log).length > 0;
     let merged = mergeStates(S, remote);
@@ -319,7 +319,7 @@ async function syncPull(announce) {
     S.xp = deriveXP(); syncPos();
     S.settings.lastSync = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-    const changed = before !== JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters]);
+    const changed = before !== JSON.stringify([S.log, S.pos, S.xpDev, Object.keys(S.mem).length, S.reps, S.history.length, S.days, S.takes, S.stories, S.letters, S.lessons]);
     if (changed && view !== "session" && !FULLSCREEN.includes(view) && !/TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || "")) render();
     await syncPush();
     if (announce) toast(changed ? "Synced with your other devices" : "Cloud backup connected");
