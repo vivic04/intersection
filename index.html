@@ -28,6 +28,7 @@
   <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2.500-5-6-5 0 3 2.500 5 6 5z"/></svg><span>You</span></button>
 </nav>
 <div class="toast" id="toast" hidden></div>
+<script>window.addEventListener("error", e => { if (window.__ixShown) return; window.__ixShown = 1; setTimeout(() => { const a = document.getElementById("app"); if (a && a.innerHTML.trim()) return; document.body.insertAdjacentHTML("beforeend", '<div style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#3a1212;color:#fff;padding:14px;border-radius:12px;font:14px -apple-system,system-ui;z-index:9999">Couldn\'t start: ' + String(e.message || "error").replace(/</g, "&lt;") + ' <button onclick="location.reload()" style="margin-left:8px">Reload</button></div>'); }, 1500); });</script>
 <script src="content/core.js"></script>
 <script src="content/questions.js"></script>
 <script src="content/comms.js"></script>

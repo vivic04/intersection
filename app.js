@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "49";
+const APP_VERSION = "50";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -887,7 +887,17 @@ function exitSession() {
 }
 
 /* ============ Views ============ */
+// If a screen throws, never leave a blank app: drop the in-progress case and fall back to Today, and if even that
+// fails, show the error with a reload button so it can be reported.
 function render() {
+  try { renderInner(); }
+  catch (e) {
+    try { console.error(e); } catch (x) {}
+    if (view !== "today") { S.caseRun = null; S.mathRun = null; view = "today"; try { save(); renderInner(); return; } catch (e2) { e = e2; } }
+    const a = $("#app"); if (a) a.innerHTML = `<section style="padding:28px 20px"><h2>Something broke</h2><p class="small muted">${esc(String((e && e.message) || e))}</p><button class="btn go wide" onclick="location.reload()">Reload</button></section>`;
+  }
+}
+function renderInner() {
   render.day = today();
   document.body.classList.toggle("insession", view === "session" || FULLSCREEN.includes(view));
   $$(".tabs button").forEach(b => b.classList.toggle("sel", b.dataset.tab === view));

@@ -73,6 +73,8 @@ function pickCase(long) {
 }
 function caseRun(long) {
   const r = S.caseRun;
+  if (r && (!r.picks || !caseData(r.cid))) { S.caseRun = null; return caseRun(long); }
+  if (r && !r.shown) r.shown = {};
   if (r && !r.done && !!r.long === !!long && (long || r.d === today())) return r;
   const cid = pickCase(long), c = caseData(cid), prev = casesRun().filter(h => h.cid === cid && h.mode !== "live").pop();
   return { cid, mode: long ? "long" : c.kind === "quick" ? "quick" : caseMode(), d: today(), long: !!long, i: -1, picks: [], say: "", self: null, frame: null, shown: {}, rematch: !!prev, fresh: true };
@@ -162,6 +164,13 @@ function benchHtml() {
   const ready = recent.length >= 10 && avg >= 80 && bestLive >= 4;
   return `<p class="small muted">${ready ? "Case-ready: last 10 at " + avg + "% and a live round at " + bestLive + "/5." : `Last ${recent.length} cases: ${avg}% · case-ready at 80% over 10, plus a live round at 4/5${bestLive ? " (best so far " + bestLive + ")" : ""}`}</p>`;
 }
+// Outside resources for going deeper: videos, full courses, and real people to practise with.
+const MORE = [
+  ["PrepLounge", "https://www.preplounge.com/en/case-interview-practice", "Free mock cases with real people (6 free)"],
+  ["RocketBlocks", "https://www.rocketblocks.me", "Case and PM drills, free guides and mock videos"],
+  ["Exponent", "https://www.tryexponent.com/pm", "PM interview course and question bank"],
+];
+const moreHtml = () => `<details class="ctool"><summary>More practice</summary>${MORE.map(([n, u, d]) => `<p><a href="${u}" target="_blank" rel="noopener">${n}</a> · <span class="muted">${d}</span></p>`).join("")}</details>`;
 function toolCard(c, open) {
   if (!c.concept) return "";
   return `<details class="ctool" ${open ? "open" : ""}><summary>Tool · ${esc(c.concept.n)}</summary><p>${esc(c.concept.d)}</p></details>`;
@@ -175,7 +184,7 @@ function caseView(long) {
   if (r.i < 0) return `${closeBar()}<section class="casev" style="${k}">${liveLogHtml()}${tagline}<h1>${esc(c.title)}</h1>
     <p class="cbrief">${esc(c.brief)}</p>
     <p class="small muted">${r.mode === "quick" ? "One decision. Make your call, then see what happened." : r.mode === "long" ? `Structure first, then ${c.steps.length} parts. Live is the real test; here is the practice version.` : r.mode === "hard" ? "Structure first. Before each set of options, have your own answer ready." : "Structure first, then you lead. Each pick decides what you see next."}</p>
-    ${r.mode === "long" ? live(true) + `<button class="btn ghost wide" data-cstart>Play it here</button><button class="link" id="pmLoop">Or: a live PM loop on one of my apps</button>` : `<button class="btn go wide" data-cstart>Start</button>${live(false)}`}${math}</section>`;
+    ${r.mode === "long" ? live(true) + `<button class="btn ghost wide" data-cstart>Play it here</button><button class="link" id="pmLoop">Or: a live PM loop on one of my apps</button>${moreHtml()}` : `<button class="btn go wide" data-cstart>Start</button>${live(false)}`}${math}</section>`;
   const picks = r.picks, file = picks.map((p, j) => p != null && c.steps[j] && j < r.i ? c.steps[j].o[p].show : null).filter(Boolean);
   const fileHtml = file.length ? `<details class="cfile" ${r.i >= c.steps.length ? "" : "open"}><summary>Case file · ${file.length}</summary>${file.map(dataHtml).join("")}</details>` : "";
   const nSay = hasSay(c, r.mode) ? 1 : 0, nFrame = f && c.kind === "play" ? 1 : 0;
@@ -237,7 +246,7 @@ function caseView(long) {
     ${c.path ? `<div class="cdata"><b>The strong path</b><ol>${c.path.map(p => `<li>${esc(p)}</li>`).join("")}</ol></div>` : ""}
     ${benchHtml()}
     <div><span class="small muted">Techniques this case used</span><div class="chips" style="flex-wrap:wrap;margin-top:6px">${c.moves.filter(T).map(id => techChip(id, false)).join("")}</div></div>
-    <button class="btn go wide" data-cdone>Done</button>${live(false)}${math}</section>`.replace("<h2>", liveLogHtml() + "<h2>");
+    ${moreHtml()}<button class="btn go wide" data-cdone>Done</button>${live(false)}${math}</section>`.replace("<h2>", liveLogHtml() + "<h2>");
 }
 function finishCase(r) {
   const c = caseData(r.cid), pct = casePct(c, r), xp = (r.mode === "long" ? 30 : 10) + Math.round(pct / 10);
