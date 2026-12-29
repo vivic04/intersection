@@ -693,3 +693,30 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .wh-mvh em{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--k);white-space:nowrap}.wh-mv.locked .wh-mvh em{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.wh-rot{transition:none}.wh-lbl{animation:none}}
 .wh-mv .moment .when{display:none}.wheel{overflow:visible}
+
+/* Cases (v48) */
+.casev{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
+.casev h1{font-size:1.7rem;line-height:1.15}.casev h2{font-size:1.25rem}
+.cbrief{font-size:1.02rem;line-height:1.5;margin:0}
+.cq2{font-size:1.08rem;line-height:1.35;margin:4px 0 0}
+.cdata{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:.9rem}
+.cdata p{margin:0}.cdata ol{margin:0;padding-left:18px}
+.cq{font-style:italic;color:var(--muted)}
+.cbar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.82rem}
+.cbar i{display:block;height:10px;border-radius:5px;background:var(--k)}
+.cbar em{font-style:normal;font-weight:700;font-size:.8rem}
+.ctable{overflow-x:auto}.ctable table{border-collapse:collapse;width:100%;font-size:.82rem}
+.ctable th,.ctable td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ctable th{color:var(--muted);font-weight:600}
+.cline{width:100%;height:auto}.cline text{font-size:9px;fill:var(--muted)}
+.cfile summary{cursor:pointer;font-size:.85rem;color:var(--muted);padding:4px 0}
+.cfile .cdata{margin-top:8px}
+.cupdate{border-left:3px solid var(--e);background:color-mix(in srgb,var(--e) 10%,var(--surface));border-radius:10px;padding:10px 12px;font-weight:600;font-size:.92rem}
+.cgot{display:flex;flex-direction:column;gap:6px}
+.cnudge summary{cursor:pointer;font-size:.85rem;color:var(--muted)}
+.cscore{display:flex;align-items:baseline;gap:12px}.cscore b{font-size:2.4rem;color:var(--k)}
+.cmarks{display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+.cmarks div{display:flex;gap:10px;align-items:flex-start}
+.cmarks i{font-style:normal;font-weight:800;width:20px;text-align:center}
+.cmarks .m2{color:var(--good)}.cmarks .m1{color:var(--e)}.cmarks .m0{color:var(--bad)}
+#caseSay{min-height:110px}

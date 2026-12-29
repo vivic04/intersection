@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "47";
+const APP_VERSION = "48";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -898,6 +898,7 @@ function render() {
   else if (view === "progress") app.innerHTML = progressView();
   else if (view === "settings") app.innerHTML = settingsView();
   else if (view === "take") app.innerHTML = takeView();
+  else if (view === "case" || view === "wcase") app.innerHTML = caseView(view === "wcase");
   else if (view === "midday") app.innerHTML = middayView();
   else if (view === "night") app.innerHTML = nightView();
   else if (view === "letter") app.innerHTML = letterView();
@@ -1187,7 +1188,7 @@ function progressView() {
     if (!recent.length) return "";
     return `<section class="panel recentpanel"><div class="row2"><h3>Recent plays</h3><span class="small muted">Tap Remove to undo a mistake</span></div><div>${recent.map(h => {
       const k = playKey(h), sk = isTest(h.id) ? [h.id[2]] : T(h.id) ? [T(h.id).sk] : CH(h.id) ? CH(h.id).sk : ["q"];
-      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
+      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "case" ? "Case · " + ((caseData(h.cid) || {}).title || "") + (h.pct != null ? " · " + h.pct + "%" : "") : h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
         ${confirmKey === k ? `<span class="btnrow" style="flex-wrap:nowrap;gap:6px"><button class="link small" style="color:var(--bad)" data-rmyes="${esc(k)}">Remove</button><button class="link small" data-rmno>Keep</button></span>` : `<button class="link small" data-rm="${esc(k)}">Remove</button>`}</div>`; }).join("")}</div>
       ${S.history.length > 8 ? `<button class="link small" data-recentall>${recentAll ? "Show fewer" : "Show more"}</button>` : ""}</section>`;
   })()}
@@ -1631,6 +1632,7 @@ function bind() {
   }
   if (view === "progress") bindYou();
   if (view === "take") bindTake();
+  if (view === "case" || view === "wcase") bindCase(view === "wcase");
   if (view === "midday") bindMidday();
   if (view === "night") bindNight();
   if (view === "letter") bindLetter();
