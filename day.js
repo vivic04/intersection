@@ -11,16 +11,18 @@ const eye = (x, ry = 6.5, glint = true) => `<ellipse cx="${x}" cy="73" rx="4.6" 
 const arcEye = (x, up) => `<path d="M${x - 5} 74 Q${x} ${up ? 67 : 79} ${x + 5} 74" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`;
 const mouth = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 const cheeks = `<ellipse class="blush" cx="56" cy="85" rx="5" ry="3" fill="#FF8FA3" opacity=".55"/><ellipse class="blush" cx="94" cy="85" rx="5" ry="3" fill="#FF8FA3" opacity=".55"/>`;
+const HEAD = { sharp: "#FFD966", party: "#FFB8CC", good: "#E9ECF2", ok: "#E9ECF2", sleepy: "#C8D2F4", soft: "#B9C3D3", low: "#B9C3D3" };
+const star = (x, y) => `<path d="M${x} ${y - 7}l2.1 4.6 5 .5-3.8 3.4 1.1 4.9-4.4-2.6-4.4 2.6 1.1-4.9-3.8-3.4 5-.5z" fill="${INK}"/>`;
 const FACE = {
   // Sharp: sparkly eyes, raised brows, big grin, rosy cheeks and a twinkle
-  sharp: () => `<g class="eyes">${eye(64, 7.5)}${eye(86, 7.5)}</g><path d="M57 61 Q64 56 70 60M80 60 Q86 56 93 61" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${cheeks}<path d="M62 84 Q75 101 88 84 Z" fill="${INK}"/><path d="M68 92 Q75 96 82 92" fill="none" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round"/><path class="twinkle" d="M110 42l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" fill="#FFD966"/>`,
+  sharp: () => `<g class="eyes">${star(64, 73)}${star(86, 73)}</g><path d="M57 61 Q64 56 70 60M80 60 Q86 56 93 61" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${cheeks}<path d="M62 84 Q75 101 88 84 Z" fill="${INK}"/><path d="M68 92 Q75 96 82 92" fill="none" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round"/><path class="twinkle" d="M110 42l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" fill="#FFD966"/>`,
   // Normal: soft round eyes and an easy smile
   good: () => `<g class="eyes">${eye(64)}${eye(86)}</g>${mouth("M65 86 Q75 95 85 86")}`,
   ok: () => `<g class="eyes">${eye(64, 5.5)}${eye(86, 5.5)}</g>${mouth("M67 88 Q75 92 83 88")}`,
   // Tired: droopy lids, a yawn and floating z's
-  sleepy: () => `<g>${arcEye(64, false)}${arcEye(86, false)}</g><ellipse cx="75" cy="90" rx="4.5" ry="5.5" fill="${INK}"/><g class="zz" fill="none" stroke="#9FB3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M104 50h8l-8 9h8"/><path d="M116 34h6l-6 7h6"/></g>`,
+  sleepy: () => `<g><path d="M58 72h12M80 72h12" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/><path d="M59 66 Q64 63 69 66M81 66 Q86 63 91 66" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" opacity=".5"/></g><ellipse cx="75" cy="90" rx="5.5" ry="6.5" fill="${INK}"/><g class="zz" fill="none" stroke="#9FB3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M104 50h8l-8 9h8"/><path d="M116 34h6l-6 7h6"/></g>`,
   // Rough: worried brows, eyes looking down, a wobbly mouth and a little rain cloud
-  soft: () => `<g class="eyes">${eye(64, 4.6, false)}${eye(86, 4.6, false)}</g><path d="M57 65 Q63 63 69 60M81 60 Q87 63 93 65" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${mouth("M65 91 Q70 87 75 90 Q80 93 85 89")}<g class="cloud"><path d="M100 40a7 7 0 0 1 13-3 6 6 0 0 1 8 6h-21a5 5 0 0 1 0-3z" fill="#B8C2D6"/><path class="drop" d="M108 49q-2 4 0 5q2-1 0-5zM115 49q-2 4 0 5q2-1 0-5z" fill="#7FB3FF"/></g>`,
+  soft: () => `<g class="eyes">${eye(64, 4.6, false)}${eye(86, 4.6, false)}</g><path d="M57 65 Q63 63 69 60M81 60 Q87 63 93 65" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${mouth("M65 91 Q70 87 75 90 Q80 93 85 89")}<path class="tear" d="M90 80 q-3 5 0 7 q3-2 0-7z" fill="#7FB3FF"/><g class="cloud"><path d="M100 40a7 7 0 0 1 13-3 6 6 0 0 1 8 6h-21a5 5 0 0 1 0-3z" fill="#B8C2D6"/><path class="drop" d="M108 49q-2 4 0 5q2-1 0-5zM115 49q-2 4 0 5q2-1 0-5z" fill="#7FB3FF"/></g>`,
   low: () => `<g class="eyes">${eye(64, 4.6, false)}${eye(86, 4.6, false)}</g>${mouth("M67 91 Q75 87 83 91")}`,
   // Celebrating: happy closed eyes, open laugh and confetti
   party: () => `<g>${arcEye(64, true)}${arcEye(86, true)}</g>${cheeks}<path d="M62 83 Q75 102 88 83 Z" fill="${INK}"/><g class="confetti">${[[30, 40, "var(--q)"], [118, 36, "var(--c)"], [24, 96, "var(--n)"], [126, 100, "var(--s)"], [74, 14, "var(--v)"]].map(([x, y, c], i) => `<rect x="${x}" y="${y}" width="6" height="6" rx="1.5" fill="${c}" style="animation-delay:${i * .25}s"/>`).join("")}</g>`
@@ -33,7 +35,7 @@ function flowerSvg(x, y, s) {
   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g fill="#FFF6DF" stroke="var(--bg)" stroke-width="1">${[0, 1, 2, 3, 4].map(a => `<path d="M0 0C-6.4 -3 -6.6 -11 0 -13C6.6 -11 6.4 -3 0 0Z" transform="rotate(${a * 72})"/>`).join("")}</g><circle r="3.4" fill="var(--e)"/></g>`;
 }
 let petSpin = 0;
-const miniFace = mood => `<svg class="mini" width="26" height="26" viewBox="40 40 70 70" aria-hidden="true"><circle cx="75" cy="75" r="33" fill="#E9ECF2"/>${(FACE[mood] || FACE.good)()}</svg>`;
+const miniFace = mood => `<svg class="mini" width="30" height="30" viewBox="38 38 74 74" aria-hidden="true"><circle cx="75" cy="75" r="33" fill="${HEAD[mood] || HEAD.good}"/>${(FACE[mood] || FACE.good)()}</svg>`;
 function pet(mood = "good", size = 88, tap = false) {
   const face = (FACE[mood] || FACE.good)();
   let petals = "", flowers = "";
@@ -43,7 +45,7 @@ function pet(mood = "good", size = 88, tap = false) {
     petals += `<circle cx="${(75 + Math.cos(a) * d).toFixed(1)}" cy="${(75 + Math.sin(a) * d).toFixed(1)}" r="${r.toFixed(1)}" fill="var(--${k})" fill-opacity="${(.55 + .35 * e).toFixed(2)}"/>`;
     if (g.bloom) flowers += flowerSvg(75 + Math.cos(a) * 54, 75 + Math.sin(a) * 54, .8);
   });
-  const svg = `<svg class="pet mood-${mood}" width="${size}" height="${size}" viewBox="0 0 150 150" aria-hidden="true"><g class="petals" style="transform:rotate(${petSpin * 60}deg)">${petals}${flowers}</g><circle cx="75" cy="75" r="33" fill="#E9ECF2"/><g class="face">${face}</g></svg>`;
+  const svg = `<svg class="pet mood-${mood}" width="${size}" height="${size}" viewBox="0 0 150 150" aria-hidden="true"><g class="petals" style="transform:rotate(${petSpin * 60}deg)">${petals}${flowers}</g><circle class="head" cx="75" cy="75" r="33" fill="${HEAD[mood] || HEAD.good}"/><g class="face">${face}</g></svg>`;
   return tap ? `<button class="petbtn" data-pet aria-label="Say hi">${svg}</button>` : svg;
 }
 // What the flower says when you poke it. It picks a line that fits the moment (mood, time, streak, how you're growing), never the same one twice in a row.
@@ -143,7 +145,7 @@ function todayView() {
   const wk = weekStart(), change = (S.letters || {})[wk];
   return `<header class="dayhead"><div><div class="sub">${now.toLocaleDateString(undefined, { weekday: "long" })} · ${streak()}-day streak</div><h1>${hello}</h1></div>${pet(face, 92, true)}</header>
   ${syncBroken() ? `<button class="surprise warn" data-tab="settings"><span>☁️</span><span><b>Your backup stopped</b><small>GitHub rejected the key. Tap to reconnect.</small></span><span class="go">Fix</span></button>` : ""}
-  <div class="moods" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${miniFace(["sharp", "good", "sleepy", "soft"][i])}<span>${l}</span></button>`).join("")}</div>
+  <div class="moods moodpick" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${miniFace(["sharp", "good", "sleepy", "soft"][i])}<span>${l}</span></button>`).join("")}</div>
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}

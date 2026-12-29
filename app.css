@@ -609,11 +609,28 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 @keyframes drift{50%{transform:translateX(-4px)}} @keyframes drop{0%{opacity:0;transform:translateY(-2px)}30%{opacity:1}100%{opacity:0;transform:translateY(7px)}}
 .pet .confetti rect{transform-box:fill-box;transform-origin:center;animation:confetti 1.6s ease-in-out infinite}
 @keyframes confetti{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(90deg)}100%{transform:translateY(0) rotate(180deg)}}
-.pet.mood-sharp{animation-duration:2.2s}.pet.mood-sleepy{animation-duration:5.5s}.pet.mood-soft{animation:sway 5s ease-in-out infinite}
-@keyframes sway{50%{transform:rotate(-4deg) translateY(2px)}}
-.pet.mood-party .petals{animation:wiggle 1.2s ease-in-out infinite}
-@keyframes wiggle{50%{transform:rotate(8deg)}}
-.moods button{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.moods button.on{transform:scale(1.05)}
 @media (prefers-reduced-motion:reduce){.pet.poke,.pet .twinkle,.pet .zz path,.pet .cloud,.pet .drop,.pet .confetti rect,.pet.mood-soft,.pet.mood-party .petals{animation:none}}
 
-.moods button{display:flex;flex-direction:column;align-items:center;gap:3px}.moods .mini{display:block;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.moods button.on .mini{transform:scale(1.2) rotate(-6deg)}.moods .mini .twinkle,.moods .mini .zz,.moods .mini .cloud{display:none}
+
+/* Mood picker: face above the word, everything centred */
+.moodpick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:68px;padding:6px 2px}
+.moodpick .mini{display:block;overflow:visible;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.moodpick button.on .mini{transform:scale(1.15)}
+.moodpick .mini .twinkle,.moodpick .mini .zz,.moodpick .mini .cloud,.moodpick .mini .confetti{display:none}
+/* A different idle motion for each mood */
+.pet.mood-sharp{animation:hop 1.1s cubic-bezier(.3,0,.4,1) infinite}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-9px) scale(1.02,.98)}60%{transform:translateY(0) scale(1.06,.94)}75%{transform:translateY(0) scale(.98,1.02)}}
+.pet.mood-good{animation:bob 3.4s ease-in-out infinite}
+.pet.mood-sleepy{animation:nod 4.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes nod{0%,20%,100%{transform:rotate(0)}45%,60%{transform:rotate(10deg) translateY(3px)}70%{transform:rotate(-2deg)}}
+.pet.mood-soft{animation:sway 5s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sway{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.pet .tear{animation:tear 3s ease-in infinite}@keyframes tear{0%,40%{opacity:0;transform:translateY(-3px)}55%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+/* Done for the day: jump, spin the petals, confetti bursts */
+.pet.mood-party{animation:party 1.6s cubic-bezier(.3,0,.4,1) infinite}
+@keyframes party{0%,100%{transform:translateY(0) rotate(0)}20%{transform:translateY(-14px) rotate(-8deg)}40%{transform:translateY(0) rotate(0) scale(1.06,.94)}55%{transform:translateY(-6px) rotate(8deg)}70%{transform:translateY(0)}}
+.pet.mood-party .petals{animation:spinall 3s linear infinite}
+@keyframes spinall{to{transform:rotate(360deg)}}
+.pet.mood-party .confetti rect{animation:burst 1.6s ease-out infinite}
+@keyframes burst{0%{transform:translate(0,8px) scale(.3);opacity:0}30%{opacity:1}100%{transform:translate(0,-14px) rotate(220deg) scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pet.mood-sharp,.pet.mood-sleepy,.pet.mood-party,.pet.mood-party .petals,.pet .tear{animation:none}}
