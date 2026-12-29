@@ -15,7 +15,7 @@ const HEAD = { sharp: "#FFD966", party: "#FFB8CC", good: "#E9ECF2", ok: "#E9ECF2
 const star = (x, y) => `<path d="M${x} ${y - 7}l2.1 4.6 5 .5-3.8 3.4 1.1 4.9-4.4-2.6-4.4 2.6 1.1-4.9-3.8-3.4 5-.5z" fill="${INK}"/>`;
 const FACE = {
   // Sharp: sparkly eyes, raised brows, big grin, rosy cheeks and a twinkle
-  sharp: () => `<g class="eyes">${star(64, 73)}${star(86, 73)}</g><path d="M57 61 Q64 56 70 60M80 60 Q86 56 93 61" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${cheeks}<path d="M62 84 Q75 101 88 84 Z" fill="${INK}"/><path d="M68 92 Q75 96 82 92" fill="none" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round"/><path class="twinkle" d="M110 42l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" fill="#FFD966"/>`,
+  sharp: () => `<g class="eyes">${[64, 86].map(x => `<ellipse cx="${x}" cy="73" rx="5.4" ry="7.2" fill="${INK}"/><circle cx="${x + 1.8}" cy="70" r="2.3" fill="#fff"/><circle cx="${x - 1.6}" cy="76" r="1.1" fill="#fff"/>`).join("")}</g>${cheeks}<path d="M62 84 Q75 101 88 84 Z" fill="${INK}"/><path d="M68 92 Q75 96 82 92" fill="none" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round"/><path class="twinkle" d="M110 42l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" fill="#FFD966"/>`,
   // Normal: soft round eyes and an easy smile
   good: () => `<g class="eyes">${eye(64)}${eye(86)}</g>${mouth("M65 86 Q75 95 85 86")}`,
   ok: () => `<g class="eyes">${eye(64, 5.5)}${eye(86, 5.5)}</g>${mouth("M67 88 Q75 92 83 88")}`,
