@@ -105,6 +105,29 @@ function caseMarks(c, r) {
   return m;
 }
 const casePct = (c, r) => { const m = caseMarks(c, r); return Math.round(m.reduce((a, b) => a + b, 0) / (m.length * 2) * 100); };
+// Your track record, so the next case (in the app or live) goes after what you got wrong before.
+// Same type of case first; live-round weak spots and "fix this" notes from any case.
+const archOf = h => h.arch || (caseData(h.cid) || {}).arch || null;
+function pastFeedback(arch) {
+  const hs = casesRun().filter(h => h.mode !== "math"), same = hs.filter(h => archOf(h) === arch).slice(-5), out = [];
+  const count = arr => { const m = new Map(); arr.forEach(x => m.set(x, (m.get(x) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const fm = count(same.flatMap(h => h.fmiss || [])).slice(0, 4), fb = count(same.flatMap(h => h.fbad || [])).slice(0, 3);
+  if (fm.length) out.push(`In my structure I've left out: ${fm.map(([x, n]) => n > 1 ? `${x} (${n} times)` : x).join("; ")}.`);
+  if (fb.length) out.push(`I've included things that don't belong, like: ${fb.map(([x]) => x).join("; ")}.`);
+  same.flatMap(h => h.miss || []).slice(-4).forEach(m => out.push(`Asked "${m.q}", I chose "${m.got}" instead of "${m.best}".`));
+  const recs = same.filter(h => h.rec != null); if (recs.length && recs.filter(h => h.rec < 2).length >= Math.ceil(recs.length / 2)) out.push("My final recommendations have been incomplete: missing the answer up front, a number, or a risk.");
+  const lives = hs.filter(h => h.mode === "live" && h.scores).slice(-5);
+  if (lives.length) { const names = ["Structure", "Asking for data", "Analysis and maths", "Recommendation"], av = names.map((_, i) => lives.reduce((a, h) => a + (h.scores[i] || 0), 0) / lives.length), lo = av.indexOf(Math.min(...av));
+    if (av[lo] < 4) out.push(`In live rounds my weakest area is ${names[lo]} (about ${Math.round(av[lo] * 10) / 10}/5).`); }
+  hs.filter(h => h.fix).slice(-3).forEach(h => out.push(`A past interviewer told me to fix: ${h.fix}`));
+  const pcts = same.filter(h => h.pct != null && h.mode !== "live").map(h => h.pct);
+  return { lines: out, n: same.length, avg: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
+    one: fm.length ? `Last time on this type you left out ${fm[0][0].toLowerCase()}.` : same.flatMap(h => h.miss || []).length ? `Last time on this type: ${lc1(same.flatMap(h => h.miss || []).slice(-1)[0].q)}` : "" };
+}
+const feedbackBlock = arch => { const pf = pastFeedback(arch); if (!pf.lines.length) return "";
+  return `\nMy track record${pf.n ? ` (${pf.n} earlier ${pf.n === 1 ? "case" : "cases"} of this type${pf.avg != null ? `, averaging ${pf.avg}%` : ""})` : ""}. Use it: steer the case so I have to show these specific skills, push harder where I've slipped, and in your final feedback say whether I fixed each one. Don't read this list back to me before the end.
+${pf.lines.map(x => "- " + x).join("\n")}
+`; };
 // Everything the AI needs to run the case live, so you never read the prompt.
 function casePrompt(c, mode) {
   const led = mode === "quick" ? "interviewer-led" : "candidate-led", f = c.arch && FRAMES[c.arch];
@@ -133,6 +156,7 @@ Key questions, in a sensible order: ${c.steps.map(s => s.q).join(" | ")}
 ${f ? `A strong structure covers: ${f.good.join("; ")}.` : ""}
 What a strong final answer covers (keep this to yourself): ${c.strong}${c.path ? " Strong path: " + c.path.join(" → ") + "." : ""}
 
+${feedbackBlock(c.arch)}
 At the end, ask me for a 60-second recommendation. Then score me 1–5 on Structure, Asking for the right data, Analysis (including the maths), and Recommendation. Give the four scores on one line like "Scores: 4 3 4 3", name the one thing to fix next time, and show the strong answer.`;
 }
 // A PM loop on one of your own apps: real users, real backlog (none of your employer's data).
@@ -146,6 +170,7 @@ Run a PM loop with me on one of them (ask which):
 5. Ask me for one north-star metric and one guardrail for the top item.
 6. Ask what I'd cut or say no to, and why.
 
+${feedbackBlock("pmloop")}
 Keep replies short and push back like a senior PM. At the end score me 1–5 on Structure, Prioritisation, Metrics and Saying no, give the scores on one line like "Scores: 4 3 4 3", and name the one thing to fix next time.`;
 function liveLogHtml() {
   const L = S.liveCase; if (!L) return "";
@@ -154,6 +179,7 @@ function liveLogHtml() {
   const v = L.v || [];
   return `<div class="cdata clive"><b>Back from the live round? Log the scores</b><span class="small muted">${esc(c.title)}</span>
     ${["Structure", "Data asks", "Analysis", "Recommendation"].map((k, i) => `<div class="clrow"><span>${k}</span><div>${[1, 2, 3, 4, 5].map(n => `<button class="${v[i] === n ? "on" : ""}" data-clv="${i}:${n}">${n}</button>`).join("")}</div></div>`).join("")}
+    <input type="text" id="clfix" placeholder="The one thing to fix it named (optional)" value="${esc(L.fix || "")}">
     <div class="btnrow"><button class="btn k" data-clsave ${v.filter(Boolean).length < 4 ? "disabled" : ""}>Save</button><button class="link" data-clskip>Didn't finish it</button></div></div>`;
 }
 function benchHtml() {
@@ -182,7 +208,7 @@ function caseView(long) {
   const math = `<button class="link" data-go="cmath">Case math · 2 min warm-up</button>`;
   const k = `--k:var(--${T(c.moves[0]) ? T(c.moves[0]).sk : "c"})`;
   if (r.i < 0) return `${closeBar()}<section class="casev" style="${k}">${liveLogHtml()}${tagline}<h1>${esc(c.title)}</h1>
-    <p class="cbrief">${esc(c.brief)}</p>
+    <p class="cbrief">${esc(c.brief)}</p>${c.arch && pastFeedback(c.arch).one ? `<p class="small cwatch">↺ ${esc(pastFeedback(c.arch).one)}</p>` : ""}
     <p class="small muted">${r.mode === "quick" ? "One decision. Make your call, then see what happened." : r.mode === "long" ? `Structure first, then ${c.steps.length} parts. Live is the real test; here is the practice version.` : r.mode === "hard" ? "Structure first. Before each set of options, have your own answer ready." : "Structure first, then you lead. Each pick decides what you see next."}</p>
     ${r.mode === "long" ? live(true) + `<button class="btn ghost wide" data-cstart>Play it here</button><button class="link" id="pmLoop">Or: a live PM loop on one of my apps</button>${moreHtml()}` : `<button class="btn go wide" data-cstart>Start</button>${live(false)}`}${math}</section>`;
   const picks = r.picks, file = picks.map((p, j) => p != null && c.steps[j] && j < r.i ? c.steps[j].o[p].show : null).filter(Boolean);
@@ -250,7 +276,10 @@ function caseView(long) {
 }
 function finishCase(r) {
   const c = caseData(r.cid), pct = casePct(c, r), xp = (r.mode === "long" ? 30 : 10) + Math.round(pct / 10);
-  S.history.push({ d: today(), type: "case", id: c.moves.find(T) || "q15", cid: c.id, mode: r.mode, pct, xp, kind: "practice", at: Date.now(), u: uid() });
+  const f = c.arch && FRAMES[c.arch], cut = s => s.length > 90 ? s.slice(0, 88) + "…" : s;
+  const miss = c.steps.map((st, j) => { const o = st.o[r.picks[j]], best = st.o.reduce((b, x) => x.s > b.s ? x : b, st.o[0]); return o && o.s < 2 ? { q: cut(st.q), got: cut(o.t), best: cut(best.t) } : null; }).filter(Boolean);
+  S.history.push({ d: today(), type: "case", id: c.moves.find(T) || "q15", cid: c.id, arch: c.arch || null, mode: r.mode, pct, xp, kind: "practice", at: Date.now(), u: uid(),
+    miss, fmiss: f && r.frame ? f.good.filter(x => !r.frame.includes(x)) : [], fbad: f && r.frame ? r.frame.filter(x => !f.good.includes(x)) : [], rec: typeof r.self === "number" ? r.self : null });
   r.done = true; S.caseRun = null; S.xp = deriveXP(); save(); syncSoon();
   toast(pct >= 85 ? `+${xp} xp. Strong case.` : `+${xp} xp`);
 }
@@ -270,9 +299,10 @@ function bindCase(long) {
   const openLive = (el, p, cid) => { el.href = GA.url(p); S.liveCase = { cid, at: Date.now(), v: [] }; save(); copyText(p).then(() => toast(GA.paste ? "Case copied. Paste it into " + GA.name + "." : "Opening " + GA.name + "…")); };
   const lv = $("#caseLive"); if (lv) lv.onclick = () => openLive(lv, casePrompt(c, r.mode), c.id);
   const pm = $("#pmLoop"); if (pm) pm.onclick = () => { const p = pmLoopPrompt(); S.liveCase = { cid: "pmloop", at: Date.now(), v: [] }; save(); copyText(p); window.open(GA.url(p), "_blank"); render(); };
+  const cf = $("#clfix"); if (cf) cf.oninput = () => { S.liveCase.fix = cf.value; save(); };
   $$("[data-clv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.clv.split(":").map(Number); S.liveCase.v[i] = n; save(); render(); });
   const cls = $("[data-clsave]"); if (cls) cls.onclick = () => { const L = S.liveCase, avg = Math.round(L.v.reduce((a, b) => a + b, 0) / 4 * 10) / 10, cc = L.cid === "pmloop" ? null : caseData(L.cid);
-    S.history.push({ d: today(), type: "case", id: cc ? cc.moves.find(T) || "q15" : "e13", cid: L.cid, mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, xp: 25, kind: "practice", at: Date.now(), u: uid() });
+    S.history.push({ d: today(), type: "case", id: cc ? cc.moves.find(T) || "q15" : "e13", cid: L.cid, arch: cc ? cc.arch || null : "pmloop", mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix: (L.fix || "").trim() || null, xp: 25, kind: "practice", at: Date.now(), u: uid() });
     S.liveCase = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Live round logged."); render(); };
   const clk = $("[data-clskip]"); if (clk) clk.onclick = () => { S.liveCase = null; save(); render(); };
   const st = $("[data-cstart]"); if (st) st.onclick = () => { r.i = 0; again(true); };
