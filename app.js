@@ -411,16 +411,19 @@ const NARRATORS = { heart: { name: "Heart · warm, female", dir: "" }, michael: 
 // position:fixed uses) can drift from the visible screen while you scroll, so the bar crept upward. Measure the
 // gap on every scroll/resize and shift the bar by it. Paused while typing, when the keyboard owns the bottom.
 (function pinBar(){const vv=window.visualViewport, R=document.documentElement;
-  // The bottom bar is plain position:fixed and never moves while you scroll. The one exception: iOS 26 can leave fixed bars
-  // at the old keyboard line after the keyboard closes, so only then (until your next touch or scroll) is the bar nudged to the screen edge.
+  // The bottom bar is position:fixed. On iOS the layout viewport can sit a little off the visible screen, so the bar needs a steady
+  // nudge to line up with the real bottom edge. That nudge is measured only when things are at rest (on load, after scrolling stops,
+  // after the keyboard closes), never during a scroll, so the bar never moves while you scroll.
   const edit=()=>{const a=document.activeElement; return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
-  let fixing=false; const set=b=>R.style.setProperty("--vvb",b+"px");
-  const fix=()=>{R.classList.toggle("kb",edit()); if(!fixing||edit()||!vv){set(0); return} let b=Math.round(vv.offsetTop+vv.height-innerHeight); if(Math.abs(b)<2||Math.abs(b)>420) b=0; set(b)};
-  const done=()=>{if(fixing){fixing=false; set(0)}};
-  document.addEventListener("focusin",fix);
-  document.addEventListener("focusout",()=>{fixing=true; setTimeout(fix,60); setTimeout(fix,350); setTimeout(fix,800)});
-  if(vv) vv.addEventListener("resize",()=>{if(fixing) fix()});
-  addEventListener("touchstart",done,{passive:true}); addEventListener("wheel",done,{passive:true}); set(0)})();
+  let last=null, t=0;
+  const gap=()=>{if(!vv) return 0; let b=Math.round(vv.offsetTop+vv.height-innerHeight); if(Math.abs(b)<2||Math.abs(b)>420) b=0; return b};
+  const apply=()=>{R.classList.toggle("kb",edit()); if(edit()) return; const b=gap(); if(b!==last){last=b; R.style.setProperty("--vvb",b+"px")}};
+  const settle=(ms=350)=>{clearTimeout(t); t=setTimeout(apply,ms)};
+  addEventListener("scroll",()=>settle(),{passive:true}); if(vv) vv.addEventListener("resize",()=>settle());
+  document.addEventListener("focusin",()=>R.classList.toggle("kb",edit()));
+  document.addEventListener("focusout",()=>{settle(80); setTimeout(apply,400); setTimeout(apply,900)});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden) settle(200)});
+  apply(); setTimeout(apply,500); setTimeout(apply,1500)})();
 const player = new Audio(); player.preload = "none";
 // List of recorded clips per voice (audio/index.json, rebuilt whenever narration is added).
 let CLIPS = null;
