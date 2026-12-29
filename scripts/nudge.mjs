@@ -46,6 +46,8 @@ export function clock(tz, at = new Date()) {
 // Today's notifications: [kind, minute of the day, how late it may still go out]
 export function schedule(push, prog, today) {
   const t = push.times || {}, wd = new Date(today + "T12:00:00Z").getUTCDay(), P = prog || {};
+  const v = P.vacation, vac = !!(v && v.from <= today && today <= v.to);
+  if (vac) { const out = [["play", Math.max(toMin(t.m) ?? 450, 600), 180]]; if (push.debrief !== false) out.push(["debrief", toMin(t.n) ?? 1320, 110]); return out; }
   const out = [["play", toMin(t.m) ?? 450, 150]];
   if (push.midday !== false) out.push(["midday", toMin(t.d) ?? 735, 120]);
   if (push.debrief !== false) out.push(["debrief", toMin(t.n) ?? 1320, 110]);
@@ -70,6 +72,7 @@ export function compose(kind, prog, today) {
   }
   if (kind === "replay") return { title: pick(["Replay your week", "Game film time", "Three moments from your week"]), body: "Tag up to 3 real moments and the move that fit. About 2 minutes.", url: "./#replay" };
   if (kind === "surprise") return { title: pick(["Surprise situation", "Something just came up", "Quick one: what do you do?", "60 seconds. Go."]), body: pick(["A situation from what you've covered. Can you handle it?", "No warning, like real life. About a minute.", "Pick the move before you overthink it."]), url: "./#surprise" };
+  if (P.vacation && P.vacation.from <= today && today <= P.vacation.to) return { title: pick(["Holiday side quest", "One travel move today", "Vacation mode, still sharp"]), body: "One move for today's adventures. Use it or skip it, your streak is safe.", url: "./" };
   if (log[today]) return { title: "Already played? Look at you.", body: "Give one take today: what you think, and how sure you are.", url: "./#take" };
   let streak = 0; { const d = new Date(today + "T12:00:00Z"), k = () => d.toISOString().slice(0, 10); d.setUTCDate(d.getUTCDate() - 1); while (log[k()] || (days[k()] || {}).rest) { if (log[k()]) streak++; d.setUTCDate(d.getUTCDate() - 1); } }
   const next = P.nextUp || { title: "Today's play", skill: "your skills", tip: "" };

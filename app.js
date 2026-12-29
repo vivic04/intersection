@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "51";
+const APP_VERSION = "52";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -190,9 +190,9 @@ function moveInfo() {
   try { const m = currentMove(); if (!m) return null; const t = T(m.id), lg = loggedToday();
     return { text: missionText({ text: t.m }), when: IX.when[m.id].u, title: t.t, since: m.since, loggedOn: lg ? lg.d : null }; } catch (e) { return null; }
 }
-function snapshot() { return JSON.stringify(Object.assign({}, S, { nextUp: nextUpInfo(), move: moveInfo(), surpDone: surpriseDone() ? today() : null, learnedN: Object.keys(S.learned).length, surpOff: !!S.settings.surpOff, lastReplay: lastReplay() || null, settings: Object.assign({}, S.settings, { apiKey: "", ghToken: "", vapidPrivate: "" }) })); }
+function snapshot() { return JSON.stringify(Object.assign({}, S, { nextUp: nextUpInfo(), move: moveInfo(), surpDone: surpriseDone() ? today() : null, learnedN: Object.keys(S.learned).length, surpOff: !!S.settings.surpOff, lastReplay: lastReplay() || null, vacation: vacRange() || null, settings: Object.assign({}, S.settings, { apiKey: "", ghToken: "", gymTok: "", vapidPrivate: "" }) })); }
 function adopt(j) {
-  const keep = { apiKey: S.settings.apiKey, ghToken: S.settings.ghToken, gistId: S.settings.gistId, lastSync: S.settings.lastSync };
+  const keep = { apiKey: S.settings.apiKey, ghToken: S.settings.ghToken, gistId: S.settings.gistId, lastSync: S.settings.lastSync, gymTok: S.settings.gymTok };
   S = deepMerge(blank(), j);
   Object.assign(S.settings, keep);
   if (typeof initLedger === "function" && typeof DEVICE !== "undefined") initLedger();
@@ -258,6 +258,9 @@ function mergeStates(L, R) {
   if (!M.started || (R.started && R.started < M.started)) M.started = R.started;
   if ((R.savedAt || 0) > (M.savedAt || 0)) { M.lastMain = R.lastMain; M.redoRun = R.redoRun; }
   M.savedAt = Math.max(M.savedAt || 0, R.savedAt || 0);
+  // Vacation dates: the newer setting wins (set here, or picked up from the gym app on any device).
+  if ((R.vacAt || 0) > (M.vacAt || 0)) { M.vac = R.vac; M.vacAt = R.vacAt; }
+  if ((R.gymVacAt || 0) > (M.gymVacAt || 0)) { M.gymVac = R.gymVac; M.gymVacAt = R.gymVacAt; }
   return M;
 }
 
@@ -1249,6 +1252,7 @@ function settingsView() {
     <button class="btn ghost" id="testVoice">Sound check</button>
     <p class="small muted mono" id="soundDiag">App version ${APP_VERSION}</p>
   </section>
+  ${vacSettingsHtml()}
   <section class="panel">
     <h3>Pace</h3>
     <div class="field"><label for="pace">How fast new topics arrive</label><select id="pace">${Object.entries(PACE).map(([k, p]) => `<option value="${k}" ${k === (st.pace || "explore") ? "selected" : ""}>${p.name}</option>`).join("")}</select></div>
@@ -1668,6 +1672,7 @@ function bind() {
   if (view === "session") bindSession();
 }
 function bindSettings() {
+  bindVacSettings();
   $("#gradeApp").onchange = e => { S.settings.gradeApp = e.target.value; save(); toast("Grading opens in " + GRADE_APPS[e.target.value].name); };
   $("#provider").onchange = e => { S.settings.provider = e.target.value; S.settings.model = ""; save(); render(); };
   $("#saveKey").onclick = () => { S.settings.apiKey = $("#apikey").value.trim(); S.settings.model = $("#model").value.trim(); save(); toast(S.settings.apiKey ? "Saved on this phone" : "Key cleared"); render(); };
@@ -2392,6 +2397,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (S.settings.ghToken && S.settings.gistId) syncPush(); }
   else { // back in the app: a new day starts fresh, even if you left the take or check-in open overnight
     if (render.day && render.day !== today() && ["take", "midday", "night"].includes(view)) { view = "today"; takeDraft = null; nightDraft = null; }
-    if (view === "today") render(); syncPull(false); }
+    if (view === "today") render(); syncPull(false); pullGymVac(); }
 });
+pullGymVac();
 syncPull(false);

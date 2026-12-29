@@ -1,6 +1,6 @@
 // Offline support: app shell is cached on install; everything else is cached as it's fetched.
-const CACHE = "intersection-v64";
-const SHELL = ["./", "index.html", "app.css", "app.js", "tree.js", "plan.js", "day.js", "casegame.js", "manifest.webmanifest",
+const CACHE = "intersection-v65";
+const SHELL = ["./", "index.html", "app.css", "app.js", "tree.js", "plan.js", "day.js", "casegame.js", "vacation.js", "manifest.webmanifest",
   "content/core.js", "content/questions.js", "content/comms.js", "content/execution.js",
   "content/negotiation.js", "content/sales.js", "content/challenges.js", "content/variants.js", "content/more_q.js", "content/more_c.js", "content/more_e.js", "content/more_n.js", "content/more_s.js", "content/ownership.js", "content/view.js", "content/moments.js", "content/when.js", "content/surprise2.js", "content/quizx_q.js", "content/quizx_c.js", "content/quizx_e.js", "content/quizx_n.js", "content/quizx_s.js", "content/quizx_v.js", "content/quizx_fix.js", "content/quizx_fix2.js", "content/quizx_fix3.js", "content/quizx2_q.js", "content/quizx2_c.js", "content/quizx2_e.js", "content/quizx2_n.js", "content/quizx2_s.js", "content/quizx2_v.js", "content/quizx2_fix.js", "content/cases.js", "content/playcases.js", "content/playcases2.js",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];

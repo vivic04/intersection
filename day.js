@@ -96,7 +96,7 @@ function bindPet() {
 const MOODS = ["Sharp", "Normal", "Tired", "Rough"];
 const dayOf = d => (S.days || {})[d] || {};
 const setDay = (d, patch) => { S.days = S.days || {}; S.days[d] = Object.assign({}, S.days[d], patch); save(); syncSoon(); };
-const isRest = d => !!dayOf(d).rest;
+const isRest = d => !!dayOf(d).rest || (typeof onVac === "function" && onVac(d)); // vacation days never break the streak
 const nightDay = () => new Date().getHours() < 4 ? addDays(today(), -1) : today(); // a check-in after midnight belongs to the day before
 const nightsBack = n => Array.from({ length: n }, (_, i) => dayOf(addDays(today(), -i - (dayOf(today()).n ? 0 : 1))).n);
 const lowRun = () => { const a = nightsBack(3); return a.every(x => x && x <= 2); };
@@ -145,22 +145,25 @@ function todayView() {
       <button class="btn go" data-start>${resume ? "Carry on" : m === 0 ? "Bring it on" : m === 2 ? "Fine, two minutes" : "Let's go"}</button>
       ${!resume && item.redo && pathNext() >= 0 ? `<button class="link" data-newtopic="daily">Learn a new topic instead</button>` : ""}`;
   }
+  const vac = onVac(d);
+  if (vac && !resume && !vacPlayToday()) hero = travelHero();
   const tk = (S.takes || []).some(t => t.d === d && !t.gone), mv = loggedToday(), nt = day.n;
   const row = (go, when, what, dn, t) => `<button class="later ${dn ? "done" : ""}" data-go="${go}"><span>${when}</span><b>${what}</b><em>${dn ? "Done ✓" : t}</em></button>`;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
   const wk = weekStart(), change = (S.letters || {})[wk];
-  return `<header class="dayhead"><div><div class="sub">${now.toLocaleDateString(undefined, { weekday: "long" })} · ${streak()}-day streak</div><h1>${hello}</h1></div>${pet(face, 92, true)}</header>
+  return `<header class="dayhead"><div><div class="sub">${now.toLocaleDateString(undefined, { weekday: "long" })} · ${streak()}-day streak</div><h1>${vac ? (hr < 12 ? "Holiday morning" : "Holiday mode") : hello}</h1></div>${pet(face, 92, true)}</header>
+  ${vacBanner()}
   ${syncBroken() ? `<button class="surprise warn" data-tab="settings"><span>☁️</span><span><b>Your backup stopped</b><small>GitHub rejected the key. Tap to reconnect.</small></span><span class="go">Fix</span></button>` : ""}
   <div class="moods moodpick" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${miniFace(["sharp", "good", "sleepy", "soft"][i])}<span>${l}</span></button>`).join("")}</div>
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
-  ${wrapStrip()}${replayStrip()}${redoStrip()}${surpriseStrip()}${surpriseDoneRow()}
+  ${wrapStrip()}${replayStrip()}${redoStrip()}${vac ? "" : surpriseStrip() + surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
-    ${row("case", "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
-    ${isWeekend() ? row("wcase", "Weekend", "30-minute case, if you like", longDoneThisWeekend(), "30 min") : ""}
-    ${row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
-    ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
+    ${vac ? "" : row("case", "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
+    ${isWeekend() && !vac ? row("wcase", "Weekend", "30-minute case, if you like", longDoneThisWeekend(), "30 min") : ""}
+    ${vac ? "" : row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
+    ${vac ? "" : row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
     ${row("night", "Night", "One-tap check-in", !!nt, "10 sec")}</section>
   ${planStrip()}
   ${change && change.y ? `<p class="small muted">This week's change: ${esc(change.c)}</p>` : ""}
@@ -168,7 +171,7 @@ function todayView() {
 }
 function go(v) { view = v; if (v === "take") takeDraft = null; if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
 function bindDay() {
-  bindPet(); bindRecheck();
+  bindPet(); bindRecheck(); bindVacation();
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   $$("[data-mood]").forEach(b => b.onclick = () => { const i = +b.dataset.mood; petSpin++; setDay(today(), { m: dayOf(today()).m === i ? null : i, mAt: Date.now() }); const y = scrollY; render(); scrollTo(0, y); });
   const r = $("[data-rest]"); if (r) r.onclick = () => { setDay(today(), { rest: true, mAt: Date.now() }); render(); toast("Good call."); };

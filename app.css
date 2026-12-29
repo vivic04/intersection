@@ -734,3 +734,6 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .clive{gap:8px}.clrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .clrow div{display:flex;gap:4px}.clrow button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
 .clrow button.on{background:var(--k);color:#000;border-color:var(--k)}
+/* Vacation v52 */
+.vacline{margin:-4px 0 10px;font-size:.88rem;font-weight:600;color:var(--good)}
+.vacline.soft{color:var(--muted);font-weight:500}
