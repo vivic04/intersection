@@ -738,3 +738,15 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .vacline{margin:-4px 0 10px;font-size:.88rem;font-weight:600;color:var(--good)}
 .vacline.soft{color:var(--muted);font-weight:500}
 .cwatch{color:var(--e);margin:0}
+/* Story bank v55 */
+.stq{font-weight:700;margin:0 0 4px}
+.strow{border-top:1px solid var(--line);padding:4px 0}.strow:first-of-type{border-top:none}
+.strowh{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;cursor:pointer}
+.strowh span{font-weight:600;overflow-wrap:anywhere}.strow .stl{margin:4px 0 8px}
+.bqg{border-top:1px solid var(--line)}.bqg summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;cursor:pointer;font-weight:600;list-style:none}
+.bqg summary::-webkit-details-marker{display:none}.bqg summary small{color:var(--muted);font-weight:600}.bqg summary small.ok{color:var(--good)}
+.bqrow{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:12px;padding:9px 0 9px 10px;border-left:2px solid var(--line);margin-bottom:4px;cursor:pointer;font-size:.92rem}
+.bqrow span{overflow-wrap:anywhere}.bqrow small{flex:none;color:var(--k,var(--q));font-weight:600;max-width:40%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bqrow small.ok{color:var(--good)}
+.cbar2{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0}.cbar2 i{display:block;height:100%;background:var(--good)}
+.stalso summary{cursor:pointer;font-size:.88rem;color:var(--muted);padding:6px 0}.stalso .fchips{margin-top:6px}
+.prac h2{margin:4px 0 8px}

@@ -384,20 +384,7 @@ function mapView() {
   <input type="search" id="momentq" class="msearch" value="${esc(momentQ)}" placeholder="Search: vague, blank, email" aria-label="Search situations">
   <div id="momentlist">${momentsView()}</div>`;
 }
-function storiesView() {
-  const E = storyEdit, list = storiesLive();
-  const form = E ? `<section class="panel"><h3>${E.u ? "Edit story" : "New story"}</h3>
-    <div class="field"><label for="stT">Name it</label><input type="text" id="stT" value="${esc(E.t)}" placeholder="Launching a platform in my first month"></div>
-    ${["What was the problem?", "What did you decide or do?", "What changed?"].map((l, i) => `<div class="field"><label for="st${i}">${l}</label><input type="text" id="st${i}" value="${esc(E.b[i] || "")}" placeholder="One short line"></div>`).join("")}
-    <div class="field"><label for="stG">Good for questions about</label><input type="text" id="stG" value="${esc(E.g || "")}" placeholder="ownership, ambiguity"></div>
-    <p class="small muted">Leave out anything confidential from work.</p><div class="btnrow"><button class="btn go" data-stsave>Save</button><button class="btn ghost" data-stcancel>Cancel</button></div>${E.u ? `<button class="link small" data-stdel>Delete story</button>` : ""}</section>` : `<button class="btn go wide" data-stnew>Add a story</button>`;
-  return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}
-  <p class="small muted">Your interview answers, three lines each. Practise one when your plan asks for a story, and run through them before a mock or interview.</p>${form}
-  ${list.map(s => { const full = s.b.filter(Boolean).length === 3; return `<section class="panel"><small class="ststat ${full ? "ok" : ""}">${!full ? "Good plot, no ending yet" : s.told ? `Ready for interviews, told ${s.told === 1 ? "once" : s.told + " times"}` : "Ready to practise"}</small><h2>${esc(s.t)}</h2>
-    <ol class="stl">${s.b.map((b, i) => b ? `<li>${esc(b)}</li>` : `<li class="muted">${["The problem", "What you did", "What changed"][i]}?</li>`).join("")}</ol>${s.g ? `<p class="small muted">Good for: ${esc(s.g)}</p>` : ""}
-    <div class="btnrow">${full ? `<button class="btn soft" data-told="${s.u}">I told it out loud</button>` : ""}<button class="btn ghost" data-stedit="${s.u}">${full ? "Edit" : "Finish it"}</button></div></section>`; }).join("")}
-  ${list.length ? "" : `<p class="muted">Three lines each: the problem, what you did, what changed. Five good ones cover most interviews.</p>`}`;
-}
+function storiesView() { return storyBankView(); } // the story bank lives in stories.js
 let lessonOpen = false;
 function lessonsView() {
   const notes = allNotes();
@@ -436,6 +423,7 @@ function bindLibTabs() {
   const dl = $("[data-stdel]"); if (dl) dl.onclick = () => { const s = S.stories.find(x => x.u === storyEdit.u); s.gone = true; s.mt = Date.now(); storyEdit = null; save(); syncSoon(); render(); undoToast("Story deleted", () => { s.gone = false; s.mt = Date.now(); save(); syncSoon(); render(); }); };
   // Telling a story also counts toward this month's plan.
   $$("[data-told]").forEach(b => b.onclick = () => { const s = S.stories.find(x => x.u === b.dataset.told); s.told = (s.told || 0) + 1; s.mt = Date.now(); S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: "", at: Date.now() }); save(); syncSoon(); render(); toast("Counted in your plan"); });
+  if (libTab === "stories") bindStoryBank();
 }
 
 /* ---- Merging the new pieces between devices: newest edit wins, nothing is dropped ---- */
@@ -447,7 +435,7 @@ function mergeDay(M, L, R) {
     for (const k of ["n", "tags", "nAt"]) if (an[k] !== undefined) o[k] = an[k];
     M.days[d] = o;
   }
-  for (const f of ["takes", "stories", "lessons"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
+  for (const f of ["takes", "stories", "lessons", "storyQs"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
   M.letters = Object.assign({}, L.letters || {}); for (const [k, x] of Object.entries(R.letters || {})) if (!M.letters[k] || (x.at || 0) > (M.letters[k].at || 0)) M.letters[k] = x;
 }
 /* ---- Backup health: say so when GitHub stops accepting the key ---- */
