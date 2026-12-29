@@ -25,7 +25,9 @@ jobs:
       - name: Stage the site (app files only, no repo tooling)
         run: |
           mkdir -p _site
-          cp -r index.html app.js app.css tree.js plan.js day.js sw.js manifest.webmanifest content icons audio .nojekyll _site/
+          cp -r index.html *.js app.css manifest.webmanifest content icons audio .nojekyll _site/
+          # Fail the deploy (instead of shipping a broken app) if any script the page loads didn't make it.
+          for f in $(grep -o 'src="[^"]*\.js"' index.html | sed 's/src="//;s/"$//'); do test -f "_site/$f" || { echo "Missing $f"; exit 1; }; done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
