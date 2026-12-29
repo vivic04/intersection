@@ -750,3 +750,5 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .cbar2{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0}.cbar2 i{display:block;height:100%;background:var(--good)}
 .stalso summary{cursor:pointer;font-size:.88rem;color:var(--muted);padding:6px 0}.stalso .fchips{margin-top:6px}
 .prac h2{margin:4px 0 8px}
+.bqline{display:flex;align-items:stretch;gap:6px}.bqline .bqrow{flex:1;min-width:0}
+.bqlive{flex:none;width:38px;border:1px solid var(--line);background:var(--surface);color:var(--k,var(--q));border-radius:10px;font-size:.8rem;margin-bottom:4px;cursor:pointer}
