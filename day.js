@@ -1,7 +1,7 @@
 /* ============ The daily loop (v43) ============ */
 // Morning play, a one-minute take, one move for real at midday, a ten-second check-in at night, a letter on Sunday.
 // Everything here is ADDED to the saved state (S.days, S.takes, S.stories, S.letters). Nothing older is rewritten.
-const FULLSCREEN = ["take", "midday", "night", "letter", "judge"];
+const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo"];
 const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
 
 /* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
@@ -149,7 +149,7 @@ function todayView() {
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
-  ${replayStrip()}${surpriseStrip()}${surpriseDoneRow()}
+  ${replayStrip()}${redoStrip()}${surpriseStrip()}${surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
     ${row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
@@ -422,3 +422,32 @@ function mergeDay(M, L, R) {
 }
 /* ---- Backup health: say so when GitHub stops accepting the key ---- */
 const syncBroken = () => !!(S.settings.ghToken && S.settings.gistId && S.settings.syncErr);
+
+/* ---- Misses redo: Friday to Sunday, every quiz question you got wrong in the last 7 days, same question, same level ---- */
+const redoList = () => (S.qmiss || []).filter(m => !m.done && T(m.id) && dayGap(m.d, today()) <= 7);
+const redoReady = () => [5, 6, 0].includes(new Date().getDay()) && redoList().length > 0;
+function redoStrip() {
+  if (!redoReady()) return ""; const n = redoList().length;
+  return `<button class="surprise" data-go="redo"><span>🔁</span><span><b>Misses redo</b><small>${n} question${n > 1 ? "s" : ""} you got wrong this week · about ${Math.max(1, Math.round(n * .5))} min</small></span><span class="go">Go</span></button>`;
+}
+let redoS = null;
+function redoView() {
+  if (!redoS) redoS = { list: redoList().map(m => m.u), i: 0, right: 0, pick: null };
+  const R = redoS, all = S.qmiss || [];
+  if (R.i >= R.list.length) return `${closeBar()}<div class="petmid">${pet(R.right === R.list.length ? "party" : "good", 120, true)}</div><section class="panel"><b class="big2">${R.right} of ${R.list.length} fixed</b>
+    <p>${R.right === R.list.length ? "Clean sweep. Those won't catch you again." : "The ones you missed again stay on the list for next week."}</p></section><button class="btn go wide" data-go="today">Done</button>`;
+  const m = all.find(x => x.u === R.list[R.i]), t = T(m.id), q = qFor(t, m.l, m.turn), order = qOrder(q.o.length, hash(m.u)), p = R.pick;
+  return `${closeBar()}<div class="eyebrow">Misses redo · ${R.i + 1} of ${R.list.length} · ${LVL[q.l]}</div><h2>${esc(q.q)}</h2><p class="small muted">${esc(t.t)} · you missed this on ${fmtDay(m.d)}</p>
+    <div class="opts">${order.map(i => { let c = ""; if (p != null) { if (i === q.a) c = "right"; else if (i === p) c = "wrong"; } return `<button class="opt ${c}" data-rdo="${i}" ${p != null ? "disabled" : ""}>${esc(q.o[i])}</button>`; }).join("")}</div>
+    ${p != null ? `<p class="why"><b>${p === q.a ? "Fixed." : "Still tricky."}</b> ${esc(q.w)}</p>${qWhy(q, p, order)}<button class="btn wide go" data-rdnext>${R.i + 1 < R.list.length ? "Next" : "See how you did"}</button>` : ""}`;
+}
+function bindRedo() {
+  bindPet(); $$("[data-go]").forEach(b => b.onclick = () => { redoS = null; go(b.dataset.go); });
+  const R = redoS; if (!R) return;
+  $$("[data-rdo]").forEach(b => b.onclick = () => {
+    const m = (S.qmiss || []).find(x => x.u === R.list[R.i]), q = qFor(T(m.id), m.l, m.turn), i = +b.dataset.rdo, ok = i === q.a;
+    R.pick = i; if (ok) { R.right++; m.done = today(); } else m.d = today(); // a second miss stays on the list for next week
+    qResult(m.id, m.l, ok, true); award(T(m.id).sk, ok ? 5 : 1); save(); syncSoon(); const y = scrollY; render(); scrollTo(0, y);
+  });
+  const n = $("[data-rdnext]"); if (n) n.onclick = () => { R.i++; R.pick = null; render(); scrollTo(0, 0); };
+}

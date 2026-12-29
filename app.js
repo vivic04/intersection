@@ -112,8 +112,9 @@ function qFor(t, lvl, turn) {
   let pool = s.x.filter(q => q.l === lvl); if (!pool.length) pool = s.x.filter(q => q.l === Math.min(lvl, qTop(t))); if (!pool.length) pool = s.x;
   const n = turn != null ? turn : (((S.qseen || {})[t.id]) || 0); return pool[n % pool.length];
 }
-function qResult(id, lvl, ok) {
-  const t = T(id); S.qlv = S.qlv || {}; S.qseen = S.qseen || {}; S.qseen[id] = (S.qseen[id] || 0) + 1;
+function qResult(id, lvl, ok, redo) {
+  const t = T(id); S.qlv = S.qlv || {}; S.qseen = S.qseen || {}; const turn = S.qseen[id] || 0; S.qseen[id] = turn + 1;
+  if (!ok && !redo) { S.qmiss = S.qmiss || []; if (!S.qmiss.some(m => m.id === id && m.l === lvl && m.turn === turn && !m.done)) S.qmiss.push({ id, l: lvl, turn, d: today(), u: uid() }); }
   S.qlv[id] = ok ? Math.min(qTop(t), lvl + 1) : Math.max(qFloor(t), lvl - 1);
 }
 // After answering: the note on your pick, then a tap to see why every other option is right or wrong.
@@ -232,6 +233,7 @@ function mergeStates(L, R) {
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
   if (!M.takeCur && R.takeCur && !(M.takes || []).some(t => t.q === R.takeCur.q)) M.takeCur = R.takeCur;
   M.qlv = M.qlv || {}; for (const [k, v] of Object.entries(R.qlv || {})) M.qlv[k] = Math.max(M.qlv[k] || 0, v); // quiz level per technique
+  const mm = new Map(); for (const x of (R.qmiss || []).concat(M.qmiss || [])) { const o = mm.get(x.u); mm.set(x.u, o && o.done ? o : x); } M.qmiss = [...mm.values()];
   M.qseen = M.qseen || {}; for (const [k, v] of Object.entries(R.qseen || {})) M.qseen[k] = Math.max(M.qseen[k] || 0, v);
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
   for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (!a.done && !m.done && (m.mt || 0) > (a.mt || 0))) ms.set(m.key, m); }
@@ -888,6 +890,7 @@ function render() {
   else if (view === "night") app.innerHTML = nightView();
   else if (view === "letter") app.innerHTML = letterView();
   else if (view === "judge") app.innerHTML = judgeView();
+  else if (view === "redo") app.innerHTML = redoView();
   else if (view === "session") app.innerHTML = sessionView();
   bind();
 }
@@ -1568,6 +1571,7 @@ function bind() {
   if (view === "night") bindNight();
   if (view === "letter") bindLetter();
   if (view === "judge") bindJudge();
+  if (view === "redo") bindRedo();
   if (view === "library") {
     bindLibTabs();
     $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });
@@ -1879,9 +1883,19 @@ function surpriseItem() {
   const pool = learned.filter(t => !recent.includes(t.id));
   const id = missed || (pool.length ? pool : learned).sort((a, b) => dayHash(d + a.id) - dayHash(d + b.id))[0].id;
   const altOf = x => ((IX.when[x] && IX.when[x].n || "").match(/\{(\w+)\}/g) || []).map(y => y.slice(1, -1)).find(y => T(y) && y !== x);
-  const fmts = ["pick", "pair", "say", "pair", "quiz"];
+  // Formats rotate day to day: pick the move, spot the mistake, this-or-that, rapid fire, say it, rewrite, quiz, dare.
+  const fmts = ["pick", "spot", "pair", "rapid", "say", "rewrite", "quiz", "dare"];
   let fmt = missed ? "say" : fmts[dayHash("fmt" + d) % fmts.length];
   if (fmt === "pair" && !altOf(id)) fmt = "pick";
+  const byTitle = arr => (arr || []).map(e => ({ e, t: IX.lib.find(x => x.t === e[0]) })).filter(x => x.t && S.learned[x.t.id]);
+  if (fmt === "spot") { const pool = byTitle(IX.spot); if (pool.length) { const x = pool[dayHash("spot" + d) % pool.length]; return { type: "surprise", id: x.t.id, fmt, spot: x.e }; } fmt = "pick"; }
+  if (fmt === "rewrite") { const pool = byTitle(IX.rewrite); if (pool.length) { const x = pool[dayHash("rw" + d) % pool.length]; return { type: "surprise", id: x.t.id, fmt, scene: `The line: "${x.e[1]}"`, ask: x.e[2] }; } fmt = "say"; }
+  if (fmt === "rapid") {
+    const mine = new Set(learned.map(t => t.sk)), all = (IX.rapid || []).map((r, i) => i), pref = all.filter(i => mine.has(IX.rapid[i][0]));
+    const pool = (pref.length >= 5 ? pref : all).sort((a, b) => dayHash("rf" + d + a) - dayHash("rf" + d + b)).slice(0, 5);
+    if (pool.length) return { type: "surprise", id, fmt, rapid: pool };
+    fmt = "pick";
+  }
   const vars = IX.vars[id] || [], v = vars.length ? vars[dayHash("v" + d) % vars.length] : null;
   return { type: "surprise", id, fmt, alt: fmt === "pair" ? altOf(id) : null, scene: v ? v[0] : T(id).scene, ask: v ? v[1] : T(id).ask, replay: !!missed };
 }
@@ -1908,6 +1922,35 @@ function surpriseStep() {
       <p class="${ok ? "good" : ""}"><b>${ok ? "Right." : "Not quite."}</b> ${esc(q.w)}</p>${qWhy(q, sp.pick, order)}<p class="small muted">From: ${esc(t.t)}</p>
       <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
   }
+  if (it.fmt === "spot" && it.spot) {
+    const [, msg, opts, ans, why] = it.spot, order = qOrder(opts.length, dayHash("so" + today()));
+    const box = `<div class="spotmsg">${esc(msg)}</div>`;
+    if (sp.pick == null) return head + `<h2>Spot the mistake</h2><p class="small muted">One thing undercuts this. What is it?</p>${box}<div class="opts">${order.map(i => `<button class="opt" data-sppick="${i}">${esc(opts[i])}</button>`).join("")}</div>`;
+    const ok = +sp.pick === ans;
+    return head + `<h2>Spot the mistake</h2>${box}<div class="opts">${order.map(i => `<div class="opt ${i === ans ? "right" : i === +sp.pick ? "wrong" : ""}">${esc(opts[i])}</div>`).join("")}</div>
+      <p class="${ok ? "good" : ""}"><b>${ok ? "Sharp eye." : "Not quite."}</b> ${esc(why)}</p><p class="small muted">The move: ${esc(t.t)}</p>
+      <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
+  }
+  if (it.fmt === "rapid" && it.rapid) {
+    const R = it.rapid.map(i => IX.rapid[i]), ans = sp.rf || (sp.rf = []), left = sp.t0 ? Math.max(0, 60 - Math.floor((Date.now() - sp.t0) / 1000)) : 60;
+    if (!sp.t0) return head + `<h2>Rapid fire</h2><p>Five calls, true or false, in 60 seconds. Mixed skills. Go with your gut.</p><button class="btn wide k" data-rfgo>Start the clock</button>`;
+    if (ans.length < R.length && left > 0) { const r = R[ans.length];
+      return head + `<div class="row2"><span class="eyebrow">Rapid fire · ${ans.length + 1} of ${R.length}</span><b class="mono rftime" id="rfT">${left}s</b></div><div class="rfbar"><i style="width:${left / 60 * 100}%"></i></div>
+        <h2 class="rfq">${esc(r[1])}</h2><div class="yn rfyn"><button data-rf="1">True</button><button data-rf="0">False</button></div>`; }
+    const right = R.filter((r, i) => ans[i] != null && ans[i] === r[2]).length, score = Math.max(1, right);
+    return head + `<h2>${right} of ${R.length}${right === R.length ? ". Flawless." : right >= 3 ? ". Solid." : ". Worth a second look."}</h2>${left === 0 && ans.length < R.length ? `<p class="small muted">Time ran out after ${ans.length}.</p>` : ""}
+      <div class="rflist">${R.map((r, i) => { const a = ans[i], ok = a === r[2]; return `<div class="rfrow ${a == null ? "skip" : ok ? "ok" : "no"}"><b>${a == null ? "–" : ok ? "✓" : "✗"}</b><span>${esc(r[1])}<small>${r[2] ? "True" : "False"}. ${esc(r[3])}</small></span></div>`; }).join("")}</div>
+      <button class="btn wide k" data-spdone="${score}">Done</button>`;
+  }
+  if (it.fmt === "dare") {
+    const w = IX.when[it.id];
+    if (sp.pick == null) return head + `<h2>Dare: use it for real today</h2><section class="panel dare" style="--k:var(--${t.sk})"><b class="big2">${esc(t.t)}</b><p>${esc(w ? w.u : t.idea)}</p>${t.m ? `<p class="small"><b>Try:</b> ${esc(missionText({ text: t.m }))}</p>` : ""}</section>
+      <p class="small muted">Accept and it becomes today's move. Log how it went at midday.</p>
+      <div class="btnrow"><button class="btn ghost" data-sppick="no">Not today</button><button class="btn k" data-sppick="yes">Dare accepted</button></div>`;
+    if (sp.pick === "yes" && !sp.set) { sp.set = 1; S.move = { id: it.id, since: today(), dare: 1 }; save(); syncSoon(); }
+    return head + `<h2>${sp.pick === "yes" ? "It's on." : "Fair. Another day."}</h2><p>${sp.pick === "yes" ? `${esc(t.t)} is your move today. I'll ask at midday whether you used it.` : "No penalty. The next dare will find you."}</p>
+      <button class="btn wide k" data-spdone="${sp.pick === "yes" ? 3 : 0}">Done</button>`;
+  }
   if (it.fmt === "pair" && T(it.alt)) {
     const alt = T(it.alt), opts = [t, alt].sort((a, b) => dayHash("o" + a.id) - dayHash("o" + b.id));
     const why = esc(IX.when[it.id].n).replace(/\{(\w+)\}/g, (_, x) => T(x) ? `<b>${esc(T(x).t)}</b>` : "");
@@ -1927,7 +1970,8 @@ function surpriseStep() {
       ${ok ? "" : `<p class="small muted">${esc(chosen.t)} fits: ${esc(IX.when[chosen.id].u)}</p>`}
       <button class="btn wide k" data-spdone="${ok ? 4 : 2}">Done</button>`;
   }
-  // "say": answer in your own words, then your AI app grades it.
+  // "say" and "rewrite": answer in your own words, then your AI app grades it.
+  if (it.fmt === "rewrite") return head + `<h2>Rewrite this</h2><div class="spotmsg">${esc(it.scene.replace(/^The line: /, ""))}</div><p><b>${esc(it.ask)}</b></p><p class="small muted">Use: ${esc(t.t)}</p>${aiCheck({ id: it.id, scene: it.scene, ask: it.ask }, sp)}`;
   return head + scene + `<h2>${esc(it.ask)}</h2>${aiCheck({ id: it.id, scene: it.scene, ask: it.ask }, sp)}`;
 }
 /* Anything that needs judging goes out to your AI app, like the drills do: it grades, you tap the score it gave (v44).
@@ -1997,7 +2041,7 @@ function bindRecheck() {
 }
 function finishSurprise() {
   const it = sess.item, d = today();
-  if (sess.score > 0) applyGrade(it.id, sess.score);
+  if (sess.score > 0 && it.fmt !== "dare" && it.fmt !== "rapid") applyGrade(it.id, sess.score);
   S.history.push({ d, type: "surprise", id: it.id, fmt: it.fmt, score: sess.score || null, xp: sess.gained, kind: "practice", at: Date.now(), u: uid(), ...(it.fmt === "say" ? { ans: (sess.sp || {}).ans || "" } : {}) });
   S.spDraft = null;
   sess.finished = true; S.xp = deriveXP(); syncSoon();
@@ -2017,11 +2061,19 @@ function bindMoves() {
 }
 function bindSurprise() {
   const sp = sess && sess.sp; if (!sp) return;
-  $$("[data-sppick]").forEach(b => b.onclick = () => { sp.pick = sess.item.fmt === "quiz" ? +b.dataset.sppick : b.dataset.sppick; save(); render(); });
+  $$("[data-sppick]").forEach(b => b.onclick = () => { sp.pick = ["quiz", "spot"].includes(sess.item.fmt) ? +b.dataset.sppick : b.dataset.sppick; save(); render(); });
   // Kept on the phone, so your answer is still there if iOS reloads the app while you're off in the AI app.
   if ($(".aicheck")) bindAiCheck({ id: sess.item.id, scene: sess.item.scene, ask: sess.item.ask }, sp, () => { S.spDraft = { d: today(), id: sess.item.id, sp }; save(); }, score => { sess.score = score; award(itemSkills(sess.item), 10); advance(); });
-  $$("[data-spdone]").forEach(b => b.onclick = () => { sess.score = +b.dataset.spdone; award(itemSkills(sess.item), 10); advance(); });
+  $$("[data-spdone]").forEach(b => b.onclick = () => { clearInterval(rapidTick); sess.score = +b.dataset.spdone; award(itemSkills(sess.item), sess.score ? 10 : 2); advance(); });
+  const rg = $("[data-rfgo]"); if (rg) rg.onclick = () => { sp.t0 = Date.now(); save(); render(); };
+  $$("[data-rf]").forEach(b => b.onclick = () => { sp.rf.push(b.dataset.rf === "1"); save(); render(); });
+  clearInterval(rapidTick);
+  if (sess.item.fmt === "rapid" && sp.t0 && $("#rfT")) rapidTick = setInterval(() => {
+    const left = Math.max(0, 60 - Math.floor((Date.now() - sp.t0) / 1000)), el = $("#rfT"); if (!el) return clearInterval(rapidTick);
+    el.textContent = left + "s"; const bar = $(".rfbar i"); if (bar) bar.style.width = (left / 60 * 100) + "%"; if (!left) { clearInterval(rapidTick); render(); }
+  }, 250);
 }
+let rapidTick = null;
 // Real-world record for Progress: techniques you've used for real, and which are Owned.
 function realPanel() {
   const logs = moveLogs(); if (!logs.length) return "";

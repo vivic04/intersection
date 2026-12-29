@@ -634,3 +634,10 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .pet.mood-party .confetti rect{animation:burst 1.6s ease-out infinite}
 @keyframes burst{0%{transform:translate(0,8px) scale(.3);opacity:0}30%{opacity:1}100%{transform:translate(0,-14px) rotate(220deg) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.pet.mood-sharp,.pet.mood-sleepy,.pet.mood-party,.pet.mood-party .petals,.pet .tear{animation:none}}
+
+/* New surprise formats */
+.spotmsg{background:var(--soft);border-left:3px solid var(--v);border-radius:10px;padding:12px 14px;margin:10px 0 14px;line-height:1.45;white-space:pre-wrap}
+.rftime{font-size:1.1rem}.rfbar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:8px 0 14px}.rfbar i{display:block;height:100%;background:var(--v);transition:width .25s linear}
+.rfq{min-height:4.2em}.rfyn button{min-height:56px;font-size:1.05rem}
+.rflist{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px}.rfrow{display:flex;gap:10px;align-items:flex-start}.rfrow b{width:22px;flex:none;text-align:center}.rfrow.ok b{color:#5BD49A}.rfrow.no b{color:#FF7A7A}.rfrow small{display:block;color:var(--muted);margin-top:2px}
+.dare .big2{display:block;margin-bottom:6px}
