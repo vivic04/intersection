@@ -956,34 +956,48 @@ function momentChart() {
     <p class="small muted mlegend"><i class="md mastered"></i>Mastered <i class="md earned"></i>Earned <i class="md learning"></i>Learning <i class="md locked"></i>Not started</p>
     <p class="small muted">A move is earned when its technique reaches Solid. Keep practising and the sheet fills in.</p></section>`;
 }
-let mapPick = null;
-// Mind map: you in the centre, situation groups around you, a node per move. Only earned moves get a label.
+let mapPick = null, mapSlice = null;
+// The map as a wheel: you in the middle, one coloured slice per kind of situation, filling as you earn its moves.
+// Every move is a dot on the edge of its slice. Topic names live in chips under the wheel (27 don't fit around it);
+// tap a slice and it turns to the top with its own topic names around it, and its list below.
+const SLICE_COL = ["q", "c", "e", "s", "n", "v"];
 function momentMap() {
-  // Tall rather than wide, so labels stay readable on a phone. Each side's dots are nudged apart so labels never overlap.
-  const G = IX.moments || [], W = 400, H = 560, cx = W / 2, cy = H / 2;
-  const all = MOMENT_ALL(), n = all.filter(m => ["earned", "mastered"].includes(momentState(m))).length;
-  let lines = "", nodes = "", labels = "";
-  const pts = [], hubs = G.map((g, gi) => { const a = -Math.PI / 2 + gi * 2 * Math.PI / G.length; return { g, gi, a, x: cx + 58 * Math.cos(a), y: cy + 96 * Math.sin(a) }; });
-  hubs.forEach(h => { const span = Math.min(1.1, 2 * Math.PI / G.length * 0.85);
-    h.g.items.forEach((m, i) => { const a = h.a + (h.g.items.length === 1 ? 0 : -span / 2 + span * i / (h.g.items.length - 1));
-      pts.push({ h, m, key: h.gi + "." + i, right: Math.cos(a) >= 0, x: cx + (i % 2 ? 104 : 88) * Math.cos(a), y: cy + (i % 2 ? 252 : 206) * Math.sin(a) }); }); });
-  [true, false].forEach(side => { const c = pts.filter(p => p.right === side).sort((a, b) => a.y - b.y), gap = Math.min(20, (H - 24) / Math.max(1, c.length));
-    for (let k = 0; k < 60; k++) for (let q = 1; q < c.length; q++) { const d = gap - (c[q].y - c[q - 1].y); if (d > 0) { c[q].y += d / 2; c[q - 1].y -= d / 2; } }
-    c.forEach((p, q) => { p.y = Math.max(12 + q * gap, Math.min(H - 12 - (c.length - 1 - q) * gap, p.y)); }); });
-  hubs.forEach(h => { lines += `<line x1="${cx}" y1="${cy}" x2="${h.x.toFixed(1)}" y2="${h.y.toFixed(1)}" class="mm-trunk"/>`; });
-  pts.forEach(p => { const st = momentState(p.m), got = st === "earned" || st === "mastered", sel = mapPick === p.key;
-    lines += `<line x1="${p.h.x.toFixed(1)}" y1="${p.h.y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" class="mm-twig ${got ? "on" : ""}"/>`;
-    nodes += `<g class="mm-leaf ${st} ${sel ? "sel" : ""}" data-mm="${p.key}"><rect x="${(p.right ? p.x - 14 : 0).toFixed(1)}" y="${(p.y - 10).toFixed(1)}" width="${(p.right ? W - p.x + 14 : p.x + 14).toFixed(1)}" height="20" fill="transparent"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${got ? 7 : 4}" class="dot"/></g>`;
-    if (got || sel) labels += `<text x="${(p.x + (p.right ? 11 : -11)).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="${p.right ? "start" : "end"}" class="mm-label ${got ? "" : "dim"}">${esc(p.m.s || p.m.when)}</text>`; });
-  hubs.forEach(h => { labels += `<g class="mm-group"><circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5"/><text x="${h.x.toFixed(1)}" y="${(h.y + (h.y < cy ? -11 : 18)).toFixed(1)}" text-anchor="middle">${esc(h.g.gs || h.g.g)}</text></g>`; });
-  nodes += `<circle cx="${cx}" cy="${cy}" r="22" class="mm-core"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" class="mm-core-t">You</text>`;
-  let detail = `<p class="small muted">Tap a dot to see its move. Moves light up and get a label when their technique reaches Solid.</p>`;
-  if (mapPick) { const [gi, i] = mapPick.split(".").map(Number), m = G[gi] && G[gi].items[i];
-    if (m) { const st = momentState(m), got = st === "earned" || st === "mastered";
-      detail = `<div class="moment ${st}"><div class="when">${st === "mastered" ? "★ " : ""}${esc(m.when)}</div><div class="move ${got ? "" : "dim"}">${got ? esc(m.move) : st === "learning" ? "Get one of these to Solid to earn this move:" : "Learn one of these to start earning this move:"}</div><div class="chips">${m.ids.filter(T).map(id => `<button class="chip" style="--k:var(--${T(id).sk})" data-open="${id}">${esc(T(id).t)} · ${memStatus(id).label}</button>`).join("")}</div></div>`; } }
-  return `<section class="panel mmap"><div class="row2"><h3>Your map</h3><span class="small muted mono">${n}/${all.length} moves earned</span></div>
-    <svg viewBox="0 0 ${W} ${H}" class="mm" role="img" aria-label="Map of the moves you've earned">${lines}${nodes}${labels}</svg>
-    <div id="mmdetail">${detail}</div></section>`;
+  const G = IX.moments || [], all = MOMENT_ALL(), got = m => ["earned", "mastered"].includes(momentState(m)), n = all.filter(got).length;
+  const cx = 180, cy = 180, R0 = 46, R1 = 112, RD = 146, gap = .05, N = G.length, sel = mapSlice;
+  const pol = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)], f = v => v.toFixed(1);
+  const arc = (r0, r1, a0, a1) => { const [x0, y0] = pol(r1, a0), [x1, y1] = pol(r1, a1), [x2, y2] = pol(r0, a1), [x3, y3] = pol(r0, a0), l = a1 - a0 > Math.PI ? 1 : 0; return `M${f(x0)} ${f(y0)}A${r1} ${r1} 0 ${l} 1 ${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}A${r0} ${r0} 0 ${l} 0 ${f(x3)} ${f(y3)}Z`; };
+  const rot = sel == null ? 0 : -((sel + .5) / N * 360);
+  let h = `<g class="wh-rot ${sel != null ? "focus" : ""}" style="transform:rotate(${rot}deg)">`;
+  G.forEach((g, gi) => {
+    const a0 = -Math.PI / 2 + gi / N * 2 * Math.PI + gap / 2, a1 = a0 + 2 * Math.PI / N - gap, k = `var(--${SLICE_COL[gi % SLICE_COL.length]})`, e = g.items.filter(got).length / g.items.length;
+    const am = (a0 + a1) / 2, [tx, ty] = pol((R0 + R1) / 2 + 4, am);
+    h += `<g class="wh-slice ${sel === gi ? "sel" : ""}" data-mslice="${gi}" style="--k:${k}"><path class="wh-base" d="${arc(R0, R1, a0, a1)}"/>${e ? `<path class="wh-fill" d="${arc(R0, R0 + (R1 - R0) * e, a0, a1)}"/>` : ""}
+      <text class="wh-name" x="${f(tx)}" y="${f(ty)}" transform="rotate(${-rot} ${f(tx)} ${f(ty)})">${esc(g.gs || g.g)}</text>`;
+    g.items.forEach((m, i) => {
+      const st = momentState(m), on = st === "earned" || st === "mastered", t = (i + .5) / g.items.length, fan = sel === gi ? Math.min(2.5, .45 * g.items.length) : a1 - a0;
+      const a = sel === gi ? am - fan / 2 + fan * t : a0 + (a1 - a0) * t, r = sel === gi ? RD - 4 : i % 2 ? RD + 8 : RD - 6, [x, y] = pol(r, a), [sx, sy] = pol(R1 + 2, Math.max(a0, Math.min(a1, a)));
+      if (sel != null && sel !== gi) return;
+      h += `<line class="wh-spoke ${on ? "on" : ""}" x1="${f(sx)}" y1="${f(sy)}" x2="${f(x)}" y2="${f(y)}"/><circle class="wh-dot ${st}" cx="${f(x)}" cy="${f(y)}" r="${on ? 6.5 : st === "learning" ? 5 : 3.5}"/>`;
+      if (st === "mastered") h += `<circle class="wh-ring" cx="${f(x)}" cy="${f(y)}" r="10"/>`;
+      if (sel === gi) { const sa = a + rot * Math.PI / 180, cs = Math.cos(sa), [lx, ly] = pol(r + 11, a), anc = Math.abs(cs) < .3 ? "middle" : cs > 0 ? "start" : "end";
+        h += `<text class="wh-lbl ${on ? "" : "dim"}" x="${f(lx)}" y="${f(ly)}" text-anchor="${anc}" dominant-baseline="${Math.sin(sa) < -.85 ? "auto" : "middle"}" transform="rotate(${-rot} ${f(lx)} ${f(ly)})">${esc(m.s || m.when)}</text>`; }
+    });
+    h += `</g>`;
+  });
+  h += `</g><circle cx="${cx}" cy="${cy}" r="${R0 - 8}" class="wh-core"/><text x="${cx}" y="${cy}" class="wh-core-t" style="font-size:${sel == null ? 15 : 11.5}px">${sel == null ? "You" : esc(G[sel].gs || G[sel].g)}</text>`;
+  const detail = m => { const st = momentState(m), on = st === "earned" || st === "mastered";
+    return `<div class="moment ${st}"><div class="when">${st === "mastered" ? "★ " : ""}${esc(m.when)}</div><div class="move ${on ? "" : "dim"}">${on ? esc(m.move) : st === "learning" ? "Get one of these to Solid to earn this move:" : "Learn one of these to start earning this move:"}</div><div class="chips">${m.ids.filter(T).map(id => `<button class="chip" style="--k:var(--${T(id).sk})" data-open="${id}">${esc(T(id).t)} · ${memStatus(id).label}</button>`).join("")}</div></div>`; };
+  const stLbl = { mastered: "Mastered", earned: "Earned", learning: "Learning", locked: "Not yet" }, order = { mastered: 0, earned: 1, learning: 2, locked: 3 };
+  let below;
+  if (sel == null) below = `<p class="small muted wh-hint">Each slice fills as you earn its moves. Tap a slice or a topic.</p>` + G.map((g, gi) => `<div class="wh-grp" style="--k:var(--${SLICE_COL[gi % SLICE_COL.length]})"><div class="wh-gh"><i></i>${esc(g.gs || g.g)}<span>${g.items.filter(got).length}/${g.items.length}</span></div>
+      <div class="wh-chips">${g.items.map((m, i) => `<button class="wh-chip ${momentState(m)} ${mapPick === gi + "." + i ? "open" : ""}" data-mchip="${gi}.${i}">${momentState(m) === "mastered" ? "★ " : ""}${esc(m.s || m.when)}</button>`).join("")}</div>
+      ${mapPick && +mapPick.split(".")[0] === gi && g.items[+mapPick.split(".")[1]] ? detail(g.items[+mapPick.split(".")[1]]) : ""}</div>`).join("");
+  else { const g = G[sel], k = SLICE_COL[sel % SLICE_COL.length];
+    below = `<button class="link small wh-back" data-mslice="${sel}">← All situations</button><div class="wh-list">${g.items.map((m, i) => ({ m, i })).sort((a, b) => order[momentState(a.m)] - order[momentState(b.m)]).map(({ m, i }) => { const st = momentState(m), op = mapPick === sel + "." + i;
+      return `<div class="wh-mv ${st} ${op ? "open" : ""}" style="--k:var(--${k})"><button class="wh-mvh" data-mchip="${sel}.${i}"><span>${esc(m.when)}</span><em>${stLbl[st]}</em></button>${op ? detail(m) : ""}</div>`; }).join("")}</div>`; }
+  return `<section class="panel mmap"><div class="row2"><h3>Your map</h3><span class="small muted mono">${sel == null ? `${n}/${all.length} moves earned` : `${G[sel].items.filter(got).length}/${G[sel].items.length} earned`}</span></div>
+    <svg viewBox="-40 0 440 360" class="wheel" role="img" aria-label="Wheel of situations, each slice filling as you earn its moves">${h}</svg>
+    <p class="small muted wh-legend"><span><i class="e"></i>Earned</span><span><i class="l"></i>Learning</span><span><i class="x"></i>Not yet</span></p>${below}</section>`;
 }
 /* ---- When to use it: shown inside every exercise, so each technique is tied to a situation ---- */
 function whenRefs(id) {
@@ -1578,7 +1592,8 @@ function bind() {
   $$("[data-wrapopen]").forEach(b => b.onclick = () => openWrap(b.dataset.wrapopen));
   if (view === "library") {
     bindLibTabs();
-    $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });
+    $$("[data-mslice]").forEach(g => g.onclick = () => { const v = +g.dataset.mslice; mapSlice = mapSlice === v ? null : v; mapPick = null; const y = scrollY; render(); scrollTo(0, y); });
+    $$("[data-mchip]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mchip ? null : g.dataset.mchip; const y = scrollY; render(); scrollTo(0, y); });
     $$("[data-seg]").forEach(b => b.onclick = () => { libSkill = b.dataset.seg; render(); });
     const bindOpen = () => $$("[data-open]").forEach(b => b.onclick = () => libDetail(b.dataset.open));
     bindOpen();
