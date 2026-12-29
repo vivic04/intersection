@@ -230,6 +230,7 @@ function mergeStates(L, R) {
   const better = (a, b) => (!a ? b : !b ? a : ((b.n || 0) > (a.n || 0) || ((b.n || 0) === (a.n || 0) && (b.at || b.due || "") > (a.at || a.due || ""))) ? b : a);
   for (const f of ["mem", "reviews"]) { M[f] = M[f] || {}; for (const [k, v] of Object.entries(R[f] || {})) M[f][k] = better(M[f][k], v); }
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
+  if (!M.takeCur && R.takeCur && !(M.takes || []).some(t => t.q === R.takeCur.q)) M.takeCur = R.takeCur;
   M.qlv = M.qlv || {}; for (const [k, v] of Object.entries(R.qlv || {})) M.qlv[k] = Math.max(M.qlv[k] || 0, v); // quiz level per technique
   M.qseen = M.qseen || {}; for (const [k, v] of Object.entries(R.qseen || {})) M.qseen[k] = Math.max(M.qseen[k] || 0, v);
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
@@ -872,6 +873,7 @@ function exitSession() {
 
 /* ============ Views ============ */
 function render() {
+  render.day = today();
   document.body.classList.toggle("insession", view === "session" || FULLSCREEN.includes(view));
   $$(".tabs button").forEach(b => b.classList.toggle("sel", b.dataset.tab === view));
   const app = $("#app");
@@ -2246,6 +2248,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 if (location.hash) { const h = location.hash; history.replaceState(null, "", location.pathname); openFromNotification(h); }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (S.settings.ghToken && S.settings.gistId) syncPush(); }
-  else { if (view === "today") render(); syncPull(false); }
+  else { // back in the app: a new day starts fresh, even if you left the take or check-in open overnight
+    if (render.day && render.day !== today() && ["take", "midday", "night"].includes(view)) { view = "today"; takeDraft = null; nightDraft = null; }
+    if (view === "today") render(); syncPull(false); }
 });
 syncPull(false);

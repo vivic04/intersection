@@ -5,9 +5,25 @@ const FULLSCREEN = ["take", "midday", "night", "letter", "judge"];
 const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
 
 /* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
+// Each mood gets its own face, so you can tell days apart at a glance: eyes, mouth, brows and a little extra.
+const INK = "#10131A";
+const eye = (x, ry = 6.5, glint = true) => `<ellipse cx="${x}" cy="73" rx="4.6" ry="${ry}" fill="${INK}"/>${glint ? `<circle cx="${x + 1.6}" cy="${73 - ry * .45}" r="1.5" fill="#fff"/>` : ""}`;
+const arcEye = (x, up) => `<path d="M${x - 5} 74 Q${x} ${up ? 67 : 79} ${x + 5} 74" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>`;
+const mouth = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+const cheeks = `<ellipse class="blush" cx="56" cy="85" rx="5" ry="3" fill="#FF8FA3" opacity=".55"/><ellipse class="blush" cx="94" cy="85" rx="5" ry="3" fill="#FF8FA3" opacity=".55"/>`;
 const FACE = {
-  sharp: [7.5, "M63 85 Q75 100 87 85"], good: [6.5, "M65 86 Q75 95 85 86"], ok: [5.5, "M67 88 Q75 92 83 88"],
-  sleepy: [1.4, "M70 89 Q75 92 80 89"], soft: [5, "M68 89 Q75 92 82 89"], low: [4.6, "M67 91 Q75 87 83 91"]
+  // Sharp: sparkly eyes, raised brows, big grin, rosy cheeks and a twinkle
+  sharp: () => `<g class="eyes">${eye(64, 7.5)}${eye(86, 7.5)}</g><path d="M57 61 Q64 56 70 60M80 60 Q86 56 93 61" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${cheeks}<path d="M62 84 Q75 101 88 84 Z" fill="${INK}"/><path d="M68 92 Q75 96 82 92" fill="none" stroke="#FF8FA3" stroke-width="3" stroke-linecap="round"/><path class="twinkle" d="M110 42l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" fill="#FFD966"/>`,
+  // Normal: soft round eyes and an easy smile
+  good: () => `<g class="eyes">${eye(64)}${eye(86)}</g>${mouth("M65 86 Q75 95 85 86")}`,
+  ok: () => `<g class="eyes">${eye(64, 5.5)}${eye(86, 5.5)}</g>${mouth("M67 88 Q75 92 83 88")}`,
+  // Tired: droopy lids, a yawn and floating z's
+  sleepy: () => `<g>${arcEye(64, false)}${arcEye(86, false)}</g><ellipse cx="75" cy="90" rx="4.5" ry="5.5" fill="${INK}"/><g class="zz" fill="none" stroke="#9FB3FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M104 50h8l-8 9h8"/><path d="M116 34h6l-6 7h6"/></g>`,
+  // Rough: worried brows, eyes looking down, a wobbly mouth and a little rain cloud
+  soft: () => `<g class="eyes">${eye(64, 4.6, false)}${eye(86, 4.6, false)}</g><path d="M57 65 Q63 63 69 60M81 60 Q87 63 93 65" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${mouth("M65 91 Q70 87 75 90 Q80 93 85 89")}<g class="cloud"><path d="M100 40a7 7 0 0 1 13-3 6 6 0 0 1 8 6h-21a5 5 0 0 1 0-3z" fill="#B8C2D6"/><path class="drop" d="M108 49q-2 4 0 5q2-1 0-5zM115 49q-2 4 0 5q2-1 0-5z" fill="#7FB3FF"/></g>`,
+  low: () => `<g class="eyes">${eye(64, 4.6, false)}${eye(86, 4.6, false)}</g>${mouth("M67 91 Q75 87 83 91")}`,
+  // Celebrating: happy closed eyes, open laugh and confetti
+  party: () => `<g>${arcEye(64, true)}${arcEye(86, true)}</g>${cheeks}<path d="M62 83 Q75 102 88 83 Z" fill="${INK}"/><g class="confetti">${[[30, 40, "var(--q)"], [118, 36, "var(--c)"], [24, 96, "var(--n)"], [126, 100, "var(--s)"], [74, 14, "var(--v)"]].map(([x, y, c], i) => `<rect x="${x}" y="${y}" width="6" height="6" rx="1.5" fill="${c}" style="animation-delay:${i * .25}s"/>`).join("")}</g>`
 };
 function growth(k) {
   const all = IX.lib.filter(t => t.sk === k), got = all.filter(t => S.learned[t.id]), mas = got.filter(t => isMastered(S.mem[t.id]));
@@ -17,8 +33,9 @@ function flowerSvg(x, y, s) {
   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g fill="#FFF6DF" stroke="var(--bg)" stroke-width="1">${[0, 1, 2, 3, 4].map(a => `<path d="M0 0C-6.4 -3 -6.6 -11 0 -13C6.6 -11 6.4 -3 0 0Z" transform="rotate(${a * 72})"/>`).join("")}</g><circle r="3.4" fill="var(--e)"/></g>`;
 }
 let petSpin = 0;
+const miniFace = mood => `<svg class="mini" width="26" height="26" viewBox="40 40 70 70" aria-hidden="true"><circle cx="75" cy="75" r="33" fill="#E9ECF2"/>${(FACE[mood] || FACE.good)()}</svg>`;
 function pet(mood = "good", size = 88, tap = false) {
-  const [ey, mo] = FACE[mood] || FACE.good;
+  const face = (FACE[mood] || FACE.good)();
   let petals = "", flowers = "";
   ORDER.forEach((k, i) => {
     const g = growth(k); if (!g.got) return;
@@ -26,13 +43,45 @@ function pet(mood = "good", size = 88, tap = false) {
     petals += `<circle cx="${(75 + Math.cos(a) * d).toFixed(1)}" cy="${(75 + Math.sin(a) * d).toFixed(1)}" r="${r.toFixed(1)}" fill="var(--${k})" fill-opacity="${(.55 + .35 * e).toFixed(2)}"/>`;
     if (g.bloom) flowers += flowerSvg(75 + Math.cos(a) * 54, 75 + Math.sin(a) * 54, .8);
   });
-  const svg = `<svg class="pet" width="${size}" height="${size}" viewBox="0 0 150 150" aria-hidden="true"><g class="petals" style="transform:rotate(${petSpin * 60}deg)">${petals}${flowers}</g><circle cx="75" cy="75" r="33" fill="#E9ECF2"/><g class="eyes"><ellipse cx="64" cy="73" rx="4.6" ry="${ey}" fill="#10131A"/><ellipse cx="86" cy="73" rx="4.6" ry="${ey}" fill="#10131A"/></g><path d="${mo}" fill="none" stroke="#10131A" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+  const svg = `<svg class="pet mood-${mood}" width="${size}" height="${size}" viewBox="0 0 150 150" aria-hidden="true"><g class="petals" style="transform:rotate(${petSpin * 60}deg)">${petals}${flowers}</g><circle cx="75" cy="75" r="33" fill="#E9ECF2"/><g class="face">${face}</g></svg>`;
   return tap ? `<button class="petbtn" data-pet aria-label="Say hi">${svg}</button>` : svg;
 }
-const PET_SAYS = ["Hey. That tickles.", "Wheee.", "I'm a flower. What's your excuse?", "Again.", "You could be practising right now.", "Dizzy. Worth it."];
+// What the flower says when you poke it. It picks a line that fits the moment (mood, time, streak, how you're growing), never the same one twice in a row.
+const PET_SAYS = {
+  any: ["Hey. That tickles.", "Wheee.", "I'm a flower. What's your excuse?", "Again.", "Dizzy. Worth it.", "Boop received.", "I photosynthesise. You practise. Deal?",
+    "Ask me a question. Wait, I can't talk back. Ask someone real.", "You poke, I spin. It's a whole system.", "I've been rooting for you.", "One good question beats ten good answers.",
+    "Say less, mean more.", "Plot twist: the next meeting is your practice round.", "I don't have hands, so you do the hard part.", "Every petal here is something you learned.",
+    "Have a view. Hold it loosely.", "You know what's sexy? A clear ask.", "Pause. Then answer. Like a pro.", "Small reps. Big you.", "I'm not dizzy, the room is."],
+  morning: ["Morning. Coffee first, wisdom second.", "Early bird gets the reps.", "Today's question: what's the one thing?"],
+  evening: ["Evening. One move used for real today?", "Wind down. Tomorrow-you is watching.", "Night check-in is ten seconds. Just saying."],
+  sharp: ["Look at you. Go break something (a record).", "Sharp mode: someone's getting a great question today.", "Energy's high. Spend it on the hard thing."],
+  good: ["Normal is underrated. Steady wins.", "Solid day. Let's stack a rep."],
+  sleepy: ["Two easy questions. That's it. Then nap.", "Tired brains still count. Small rep.", "Yawn... no, you yawn."],
+  soft: ["Rough day? I'm just happy you showed up.", "Go easy. Text someone you like.", "Nothing to prove today. You're allowed to be a plant."],
+  party: ["Done for today. Show-off.", "Petals up. That's a wrap.", "You did the thing. I'm doing a lap."],
+  streak: n => [`${n} days in a row. Don't make it weird.`, `Streak: ${n}. I'm keeping count, obviously.`],
+  bloom: ["You've got a full bloom now. I'm basically a bouquet.", "A whole flower out of a skill. Respect."]
+};
+let petLast = "";
+function petLine(mood) {
+  const hr = new Date().getHours(), st = typeof streak === "function" ? streak() : 0, blooms = ORDER.some(k => growth(k).bloom);
+  let pool = [...PET_SAYS.any, ...(PET_SAYS[mood] || [])];
+  if (hr < 11) pool.push(...PET_SAYS.morning); if (hr >= 19) pool.push(...PET_SAYS.evening);
+  if (st >= 3) pool.push(...PET_SAYS.streak(st)); if (blooms) pool.push(...PET_SAYS.bloom);
+  pool = pool.filter(x => x !== petLast); petLast = pool[Math.floor(Math.random() * pool.length)]; return petLast;
+}
+// Poke: squash-and-bounce, petals spin, a speech bubble pops up over the flower.
 function bindPet() {
   const p = $("[data-pet]"); if (!p) return;
-  p.onclick = () => { petSpin++; const g = p.querySelector(".petals"); if (g) g.style.transform = `rotate(${petSpin * 60}deg)`; if (petSpin % 3 === 0) toast(PET_SAYS[(petSpin / 3 - 1) % PET_SAYS.length]); };
+  p.onclick = () => {
+    petSpin++; const svg = p.querySelector(".pet"), g = p.querySelector(".petals");
+    if (g) g.style.transform = `rotate(${petSpin * 60}deg)`;
+    if (svg) { svg.classList.remove("poke"); void svg.getBBox(); svg.classList.add("poke"); clearTimeout(bindPet.p); bindPet.p = setTimeout(() => svg.classList.remove("poke"), 600); }
+    const mood = ((svg && svg.getAttribute("class")) || "").match(/mood-(\w+)/); const line = petLine(mood ? mood[1] : "good");
+    let b = p.querySelector(".petsay"); if (!b) { b = document.createElement("span"); b.className = "petsay"; b.setAttribute("role", "status"); p.appendChild(b); }
+    b.textContent = line; b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+    clearTimeout(bindPet.t); bindPet.t = setTimeout(() => b.classList.remove("show"), 3200);
+  };
 }
 
 /* ---- How you are today: sets how hard the play is. The week's skill never changes. ---- */
@@ -70,7 +119,7 @@ function todayView() {
   const item = resume ? resume.item : moodItem(m), sks = itemSkills(item), fs = focusSkill(), k = fs || sks[0];
   const away = daySince();
   const hello = done && !resume && m !== 3 ? "Look at you go" : m === 0 ? "Look who's sharp" : m === 2 ? "Oof. Long night?" : m === 3 ? "Go easy today" : away >= 3 ? "Oh hey, you're back" : hr < 12 ? "Morning, you" : hr < 17 ? "Hey, you" : "Evening, you";
-  const face = done && !resume && m !== 3 ? "sharp" : m != null ? ["sharp", "good", "sleepy", "soft"][m] : away >= 3 ? "sleepy" : "good";
+  const face = done && !resume && m !== 3 ? "party" : m != null ? ["sharp", "good", "sleepy", "soft"][m] : away >= 3 ? "sleepy" : "good";
   const focusDay = fs && S.focus ? Math.min(FOCUS_DAYS, dayGap(S.focus.start, d) + 1) : 0;
   const label = fs ? `${SKW[fs]} week, day ${focusDay}` : SKW[k];
   const rest = m === 3 && !done && !resume;
@@ -94,13 +143,13 @@ function todayView() {
   const wk = weekStart(), change = (S.letters || {})[wk];
   return `<header class="dayhead"><div><div class="sub">${now.toLocaleDateString(undefined, { weekday: "long" })} · ${streak()}-day streak</div><h1>${hello}</h1></div>${pet(face, 92, true)}</header>
   ${syncBroken() ? `<button class="surprise warn" data-tab="settings"><span>☁️</span><span><b>Your backup stopped</b><small>GitHub rejected the key. Tap to reconnect.</small></span><span class="go">Fix</span></button>` : ""}
-  <div class="moods" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${l}</button>`).join("")}</div>
+  <div class="moods" role="group" aria-label="How are you today?">${MOODS.map((l, i) => `<button data-mood="${i}" aria-pressed="${m === i}" class="${m === i ? "on" : ""}">${miniFace(["sharp", "good", "sleepy", "soft"][i])}<span>${l}</span></button>`).join("")}</div>
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
   ${replayStrip()}${surpriseStrip()}${surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
-    ${row("take", "Any time", "Give your take", tk, "1 min")}
+    ${row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
     ${row("night", "Night", "One-tap check-in", !!nt, "10 sec")}</section>
   ${planStrip()}
@@ -144,10 +193,17 @@ const TAKES = [
 ];
 let takeDraft = null;
 const takesLive = () => (S.takes || []).filter(t => !t.gone);
-function pickTake(skip = 0) {
+// Today's question stays until you answer it or ask for another, so a day you skip rolls it over to tomorrow.
+function pickTake() {
   const used = new Set(takesLive().map(t => t.q)), pool = TAKES.filter(t => !used.has(t[0])), a = pool.length ? pool : TAKES;
-  return a[(dayHash("take" + today()) + skip) % a.length];
+  const cur = S.takeCur && a.find(t => t[0] === S.takeCur.q); if (cur) return cur;
+  const t = a[dayHash("take" + today()) % a.length]; S.takeCur = { q: t[0], from: today() }; save(); return t;
 }
+function nextTake() {
+  const used = new Set(takesLive().map(t => t.q)), a = TAKES.filter(t => !used.has(t[0]) && (!S.takeCur || t[0] !== S.takeCur.q)), b = a.length ? a : TAKES;
+  S.skipN = (S.skipN || 0) + 1; const t = b[(dayHash("take" + today()) + S.skipN) % b.length]; S.takeCur = { q: t[0], from: today() }; save();
+}
+const takeCarried = () => !!(S.takeCur && S.takeCur.from < today() && !(S.takes || []).some(t => t.q === S.takeCur.q));
 function takeView() {
   const done = takesLive().find(t => t.d === today());
   if (!takeDraft) takeDraft = { skip: 0, own: false, q: "", days: 30, a: null, sure: 70, why: "", saved: null };
@@ -155,9 +211,9 @@ function takeView() {
   if (D.saved) { const t = D.saved; return `${closeBar()}<div class="petmid">${pet("sharp", 132, true)}</div>
     <section class="panel"><b class="big2">Locked in: ${t.a}, ${t.sure}% sure</b><p>No take-backs. ${t.op ? `I'll ask again around ${fmtDay(t.check)} and see if you still agree with yourself.` : `I'll ask on ${fmtDay(t.check)} and we'll see who was right.`}</p></section>
     <p class="muted">Next time someone asks "What do you think?", you're already armed.</p><button class="btn go wide" data-go="today">Done</button>`; }
-  const t = pickTake(D.skip);
+  const t = pickTake();
   return `${closeBar()}<header><div class="sub">Hot take, 1 minute</div>${D.own ? `<h1>What's your call?</h1>` : `<h1>${esc(t[0])}</h1>`}</header>
-  ${done ? `<p class="small muted">You've given one today. More is fine.</p>` : ""}
+  ${done ? `<p class="small muted">You've given one today. More is fine.</p>` : !D.own && takeCarried() ? `<p class="small muted">Rolled over from ${fmtDay(S.takeCur.from)}. Still waiting on your call.</p>` : ""}
   ${D.own ? `<textarea id="tkQ" rows="2" aria-label="Your prediction, as a yes or no question" placeholder="A yes or no question. Something from a podcast, work or life.">${esc(D.q)}</textarea>
     <div class="field"><label for="tkDays">Check it in</label><select id="tkDays">${[[7, "A week"], [30, "A month"], [90, "Three months"], [365, "A year"]].map(([n, l]) => `<option value="${n}" ${D.days === n ? "selected" : ""}>${l}</option>`).join("")}</select></div>` : ""}
   <div class="yn" role="group" aria-label="Your answer">${["Yes", "No"].map(x => `<button data-tka="${x}" aria-pressed="${D.a === x}" class="${D.a === x ? "on" : ""}">${x}</button>`).join("")}</div>
@@ -174,13 +230,13 @@ function bindTake() {
   const again = () => { keep(); const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-tka]").forEach(b => b.onclick = () => { D.a = b.dataset.tka; again(); });
   const r = $("#tkR"); r.oninput = () => { D.sure = +r.value; $("#tkSure").textContent = D.sure + "%"; };
-  const sk = $("[data-tkskip]"); if (sk) sk.onclick = () => { D.skip++; D.a = null; again(); };
+  const sk = $("[data-tkskip]"); if (sk) sk.onclick = () => { D.a = null; nextTake(); again(); };
   $("[data-tkown]").onclick = () => { keep(); D.own = !D.own; D.a = null; again(); };
   $("[data-tksave]").onclick = () => {
-    keep(); const b = pickTake(D.skip), q = D.own ? D.q.trim() : b[0];
+    keep(); const b = pickTake(), q = D.own ? D.q.trim() : b[0];
     if (!q) return toast("Write your question first");
     const op = !D.own && !b[1], t = { u: uid(), d: today(), q, a: D.a, sure: D.sure, why: D.why.trim(), op, check: addDays(today(), D.own ? D.days : b[1] || 60), res: null, at: Date.now(), mt: Date.now() };
-    S.takes = S.takes || []; S.takes.push(t); D.saved = t; petSpin += 2; save(); syncSoon(); render(); scrollTo(0, 0);
+    S.takes = S.takes || []; S.takes.push(t); D.saved = t; if (S.takeCur && S.takeCur.q === q) S.takeCur = null; petSpin += 2; save(); syncSoon(); render(); scrollTo(0, 0);
   };
 }
 
