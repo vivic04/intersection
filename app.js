@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "46";
+const APP_VERSION = "47";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -513,7 +513,14 @@ async function startRec() {
 function finishRecording() {
   clearTimeout(Rec.cap);
   const text = stopRec();
-  if (sess) { sess.secs = Rec.secs; sess.transcript = text; save(); }
+  if (sess) {
+    const st = curStep();
+    if (st === "drill" && sess.item.type === "learn") { if (text) sess.draft = (sess.draft ? sess.draft.trim() + " " : "") + text; }
+    else if (st === "pushback") { if (text) sess.pbAns = (sess.pbAns ? sess.pbAns.trim() + " " : "") + text; }
+    else if (st === "grade" && sess.redo) { sess.redoDone = true; award(itemSkills(sess.item), 5); toast("That's the rep. Second tries are where it sticks."); }
+    else { sess.secs = Rec.secs; sess.transcript = text; }
+    save();
+  }
   if (view === "session") render();
 }
 function stopRec() {
@@ -546,6 +553,7 @@ function gradeContext(item) {
 }
 function gradePrompt(item, answer, spoken) {
   const g = gradeContext(item);
+  if (/\nPushback: "/.test(answer || "")) g.rubric = (g.rubric || []).concat(["Holds up under the pushback: answers it directly and builds on the first answer"]);
   return `You're a demanding but encouraging coach helping a young professional (works in AI strategy, aiming for AI product management) master the skill: ${g.skill}.
 Technique: ${g.technique}
 ${g.idea ? "Core idea: " + g.idea + "\n" : ""}Exercise: ${g.task}
@@ -814,7 +822,7 @@ function stepsFor(item) {
   if (item.type === "light") return [];
   if (item.type === "surprise") return ["surprise"];
   if (item.type === "replay") return ["replay"];
-  if (item.type === "learn") return ["learn", "quiz", "drill", "grade"];
+  if (item.type === "learn") return T(item.id) && T(item.id).form ? ["learn", "quiz", "drill", "grade"] : ["learn", "quiz", "drill", "pushback", "grade"];
   if (item.type === "speak") return ["recap", "scene", "record", "grade"];
   return ["scene", "record", "grade"];
 }
@@ -1278,7 +1286,7 @@ function sessionView() {
   let body = "";
   if (sess.finished) body = doneStep();
   else if (step === "review") body = reviewStep();
-  else body = ({ replay: replayStep, surprise: surpriseStep, test: testStep, learn: learnStep, quiz: quizStep, drill: drillStep, grade: gradeStep, mission: missionStep, recap: recapStep, scene: sceneStep, record: recordStep })[step]();
+  else body = ({ pushback: pushbackStep, replay: replayStep, surprise: surpriseStep, test: testStep, learn: learnStep, quiz: quizStep, drill: drillStep, grade: gradeStep, mission: missionStep, recap: recapStep, scene: sceneStep, record: recordStep })[step]();
   return `<div style="--k:var(--${k});display:flex;flex-direction:column;gap:16px">${head}<section class="card">${body}</section></div>`;
 }
 function reviewStep() {
@@ -1322,10 +1330,46 @@ function drillStep() {
       <p class="small muted">Skipping? <button class="link" data-skipdrill>Skip the drill</button></p>`;
   }
   sayClips.drill = t.id + "_drill"; sayTexts.drill = t.drill;
-  return `<div class="eyebrow">Written drill · 2–3 min</div><h2>${esc(t.drill)}</h2>${listenBtn("drill", "Read it to me")}${lastTimeFor(t.id)}
-    <textarea id="ans" placeholder="Write it out, or tap the mic on your keyboard to dictate. Rough is fine.">${esc(sess.draft)}</textarea>
-    <button class="btn wide" data-drilldone>Get graded →</button>
+  // v43: the drill is spoken. Think for 10 seconds, answer out loud for about a minute, no restart.
+  // The transcript lands in the box so you can fix misheard words (or just type, as before).
+  return `<div class="eyebrow">Say it · about a minute</div><h2>${esc(t.drill)}</h2>${listenBtn("drill", "Read it to me")}${lastTimeFor(t.id)}
+    <p class="small muted">Take 10 seconds to think, then tap and answer out loud. No notes, no restart.</p>
+    ${recorderHtml("Tap to start, then answer out loud")}
+    <label class="small muted" for="ans">Your answer (fix any misheard words, or type it instead)</label>
+    <textarea id="ans" placeholder="Your words appear here after you record.">${esc(sess.draft)}</textarea>
+    <button class="btn wide" data-drilldone ${Rec.on ? "disabled" : ""}>Next: the pushback →</button>
     <p class="small muted">Skipping? <button class="link" data-skipdrill>Skip the drill</button></p>`;
+}
+// The pushback: one follow-up that challenges the answer, like a real person would.
+const PUSHBACKS = {
+  q: ["They give you a vague answer. What's your next question?", "Why that question, and not a more direct one?"],
+  c: ["That's too long. Give me the one-sentence version.", "Why should I care about this?"],
+  e: ["What's the very first thing you'd do tomorrow morning?", "The deadline just moved up a week. What changes?"],
+  n: ["They say that's their final offer. Now what?", "What's your walk-away point, and why?"],
+  s: ["Sounds expensive. Why now?", "We're happy with what we have. Why change?"],
+  v: ["Why not just do the opposite?", "How confident are you, and what would change your mind?"]
+};
+const pushbackFor = t => { const arr = PUSHBACKS[t.sk] || ["Why that approach and not another?"]; return arr[dayHash(t.id + today()) % arr.length]; };
+function pushbackStep() {
+  const t = T(sess.item.id), q = pushbackFor(t);
+  return `<div class="eyebrow">Pushback · 30 seconds</div><p class="small muted">They push back:</p><h2>“${esc(q)}”</h2>
+    <p class="small muted">Answer out loud, straight away. Don't restart your first answer; build on it.</p>
+    ${recorderHtml("Tap and answer the pushback")}
+    <textarea id="pbAns" placeholder="Your reply appears here, or type it.">${esc(sess.pbAns || "")}</textarea>
+    <button class="btn wide" data-pbdone ${Rec.on ? "disabled" : ""}>Get graded →</button>
+    <p class="small muted"><button class="link" data-pbskip>Skip the pushback</button></p>`;
+}
+function recorderHtml(hint) {
+  return `<div class="recorder">
+      <button class="recbtn ${Rec.on ? "on" : ""}" id="recBtn" aria-label="${Rec.on ? "Stop recording" : "Start recording"}">
+        <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <svg class="sq" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+      </button>
+      <span class="timer" id="recTime">${fmtTime(Rec.on ? Rec.secs : 0)}</span>
+      <span class="small muted" id="recHint">${Rec.on ? "Recording… tap to stop" : esc(hint)}</span>
+    </div>
+    <div class="transcript" id="liveText" ${Rec.on ? "" : "hidden"}></div>
+    <button class="btn wide" id="stopRec" style="background:var(--rec);color:#fff" ${Rec.on ? "" : "hidden"}>■ Stop recording</button>`;
 }
 // Live roleplay: the AI plays the other person, answers only what's asked, then grades strictly.
 function roleplayPrompt(item, invent) {
@@ -1509,6 +1553,7 @@ function gradeStep() {
   if (sess.score != null) {
     html += `<div class="result"><div class="row2"><span class="eyebrow">${sess.gradedBy === "ai" ? "AI coach" : sess.gradedBy === "live" ? "Live roleplay" : sess.gradedBy === "claude" || sess.gradedBy === "app" ? (GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude).name : "Self-check"}</span><span class="score">${sess.score}/5</span></div>${sess.gradeText ? `<div>${esc(sess.gradeText)}</div>` : ""}</div>
       ${modelPanel(d, "panel")}
+      ${it.type === "learn" && !(T(it.id) || {}).form ? (sess.redoDone ? `<p class="small" style="color:var(--good)">✓ Second try done.</p>` : sess.redo ? `<div class="panel"><span class="eyebrow">Say it again, better</span><p class="small muted">Use what you just saw. Out loud, about a minute.</p>${recorderHtml("Tap and go again")}</div>` : `<button class="btn ghost wide" data-redo>Say it again, better (+5 xp)</button>`) : ""}
       <button class="btn wide" data-next>${stepsFor(it).length - 1 === sess.step ? "Finish ✓" : "Continue →"}</button>`;
     return html;
   }
@@ -1730,10 +1775,17 @@ function bindSession() {
       S.answers[sess.item.id] = sess.draft; award(sks, 15); advance(); return;
     }
     sess.draft = $("#ans").value.trim();
-    if (sess.draft.length < 15) { toast("Write a bit more first, even rough notes."); return; }
-    S.answers[sess.item.id] = sess.draft; award(sks, 10); advance();
+    if (sess.draft.length < 15) { toast("Say or write a bit more first."); return; }
+    sess.mainAns = sess.draft; S.answers[sess.item.id] = sess.draft; award(sks, 10); advance();
   };
-  const sk = $("[data-skipdrill]"); if (sk) sk.onclick = () => { sess.draft = ""; sess.score = 0; sess.gradedBy = "self"; sess.step++; advance(); };
+  const pbA = $("#pbAns"); if (pbA) pbA.oninput = () => { sess.pbAns = pbA.value; save(); };
+  const pbd = $("[data-pbdone]"); if (pbd) pbd.onclick = () => {
+    const a = ($("#pbAns").value || "").trim(); sess.pbAns = a;
+    sess.draft = (sess.mainAns || sess.draft) + (a ? `\n\nPushback: "${pushbackFor(T(sess.item.id))}"\nMy reply: ${a}` : "");
+    if (a) award(sks, 5); advance();
+  };
+  const pbs = $("[data-pbskip]"); if (pbs) pbs.onclick = () => { sess.draft = sess.mainAns || sess.draft; advance(); };
+  const sk = $("[data-skipdrill]"); if (sk) sk.onclick = () => { sess.draft = ""; sess.score = 0; sess.gradedBy = "self"; sess.step = stepsFor(sess.item).indexOf("grade"); advance(); };
   const rb = $("#recBtn"); if (rb) rb.onclick = async () => {
     if (Rec.busy) return;
     if (!Rec.on) {
@@ -1745,6 +1797,7 @@ function bindSession() {
       const st = $("#stopRec"); if (st) st.hidden = false;
     } else finishRecording();
   };
+  const rdo = $("[data-redo]"); if (rdo) rdo.onclick = () => { sess.redo = true; save(); render(); };
   const sr2 = $("#stopRec"); if (sr2) sr2.onclick = () => { if (Rec.on) finishRecording(); };
   const rd = $("[data-recdone]"); if (rd) rd.onclick = () => { if (sess.secs) award(sks, 10); advance(); };
   const ai = $("#aiGrade"); if (ai) ai.onclick = async () => {
