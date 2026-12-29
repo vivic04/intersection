@@ -641,3 +641,28 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .rfq{min-height:4.2em}.rfyn button{min-height:56px;font-size:1.05rem}
 .rflist{display:flex;flex-direction:column;gap:10px;margin:12px 0 16px}.rfrow{display:flex;gap:10px;align-items:flex-start}.rfrow b{width:22px;flex:none;text-align:center}.rfrow.ok b{color:#5BD49A}.rfrow.no b{color:#FF7A7A}.rfrow small{display:block;color:var(--muted);margin-top:2px}
 .dare .big2{display:block;margin-bottom:6px}
+
+/* Monthly wrap story */
+.wrap{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--k) 38%,#10131A) 0%,#10131A 70%);padding:calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;overflow:hidden}
+.wprog{display:flex;gap:4px;position:relative;z-index:3}.wprog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden;position:relative}
+.wprog i.done{background:#fff}.wprog i.on::after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;animation:wfill 6.5s linear forwards}
+@keyframes wfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.wclose{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 26px);z-index:4;background:none;border:none;color:#fff;font-size:20px;padding:8px}
+.wtap{position:absolute;inset:0;display:flex;z-index:1}.wtap button{flex:1;background:none;border:none}.wtap button:first-child{flex:.45}
+.wslide{position:relative;z-index:2;margin:auto 0;pointer-events:none;animation:wslide .45s cubic-bezier(.2,1,.3,1)}
+.wslide button,.wslide .btn,.wslide .petbtn{pointer-events:auto}
+@keyframes wslide{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.wsub{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--k) 70%,#fff)}
+.wrap h1{font-size:2.1rem;line-height:1.1;margin:8px 0 12px}.wbig{font-size:3.4rem!important}
+.wnum{font-size:4.2rem!important;font-weight:800;line-height:1;margin:10px 0 6px}.wnum small{font-size:1.3rem;opacity:.6;margin-left:4px}
+.wlead{font-size:1.05rem;color:#C9D1E0;margin:6px 0 14px}
+.wbars{display:flex;flex-direction:column;gap:10px;margin:14px 0}.wbar{display:grid;grid-template-columns:122px 1fr 28px;align-items:center;gap:10px;font-weight:600;font-size:.92rem}
+.wbar i{height:14px;border-radius:7px;background:var(--k);animation:wgrow .8s cubic-bezier(.2,1,.3,1)}.wbar b{text-align:right}
+@keyframes wgrow{from{width:0!important}}
+.wchip{display:inline-block;margin:4px 6px 4px 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--k) 25%,transparent);border:1px solid color-mix(in srgb,var(--k) 55%,transparent);font-weight:600;font-size:.9rem}
+.wstats{display:flex;gap:12px;margin:14px 0}.wstats div{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:12px}.wstats b{display:block;font-size:1.7rem}.wstats span{font-size:.82rem;color:#C9D1E0}
+.wstats.big{flex-direction:column}.wstats.big b{font-size:2.4rem}
+.wmoods{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0 8px}.wmoods i{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.08);display:block;margin:auto}.wmoods .mini{margin:auto;display:block}
+.surprise.wrapnew{border:1px solid color-mix(in srgb,var(--v) 60%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--v) 15%,transparent)}
+@media (prefers-reduced-motion:reduce){.wprog i.on::after{animation:none;transform:scaleX(1)}.wslide,.wbar i{animation:none}}
+.wmoods .mini .twinkle,.wmoods .mini .zz,.wmoods .mini .cloud,.wmoods .mini .tear{display:none}

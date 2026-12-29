@@ -234,6 +234,7 @@ function mergeStates(L, R) {
   if (!M.takeCur && R.takeCur && !(M.takes || []).some(t => t.q === R.takeCur.q)) M.takeCur = R.takeCur;
   M.qlv = M.qlv || {}; for (const [k, v] of Object.entries(R.qlv || {})) M.qlv[k] = Math.max(M.qlv[k] || 0, v); // quiz level per technique
   const mm = new Map(); for (const x of (R.qmiss || []).concat(M.qmiss || [])) { const o = mm.get(x.u); mm.set(x.u, o && o.done ? o : x); } M.qmiss = [...mm.values()];
+  M.wrapsSeen = Object.assign({}, R.wrapsSeen || {}, M.wrapsSeen || {});
   M.qseen = M.qseen || {}; for (const [k, v] of Object.entries(R.qseen || {})) M.qseen[k] = Math.max(M.qseen[k] || 0, v);
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
   for (const m of R.missions || []) { const a = ms.get(m.key); if (!a || (m.done && !a.done) || (!a.done && !m.done && (m.mt || 0) > (a.mt || 0))) ms.set(m.key, m); }
@@ -891,6 +892,7 @@ function render() {
   else if (view === "letter") app.innerHTML = letterView();
   else if (view === "judge") app.innerHTML = judgeView();
   else if (view === "redo") app.innerHTML = redoView();
+  else if (view === "wrap") { if (!wrapS) { view = "today"; return render(); } app.innerHTML = wrapView(); }
   else if (view === "session") app.innerHTML = sessionView();
   bind();
 }
@@ -1572,6 +1574,8 @@ function bind() {
   if (view === "letter") bindLetter();
   if (view === "judge") bindJudge();
   if (view === "redo") bindRedo();
+  if (view === "wrap") bindWrap();
+  $$("[data-wrapopen]").forEach(b => b.onclick = () => openWrap(b.dataset.wrapopen));
   if (view === "library") {
     bindLibTabs();
     $$("[data-mm]").forEach(g => g.onclick = () => { mapPick = mapPick === g.dataset.mm ? null : g.dataset.mm; const y = scrollY; render(); scrollTo(0, y); });

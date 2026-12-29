@@ -1,7 +1,7 @@
 /* ============ The daily loop (v43) ============ */
 // Morning play, a one-minute take, one move for real at midday, a ten-second check-in at night, a letter on Sunday.
 // Everything here is ADDED to the saved state (S.days, S.takes, S.stories, S.letters). Nothing older is rewritten.
-const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo"];
+const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo", "wrap"];
 const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
 
 /* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
@@ -155,7 +155,7 @@ function todayView() {
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
-  ${replayStrip()}${redoStrip()}${surpriseStrip()}${surpriseDoneRow()}
+  ${wrapStrip()}${replayStrip()}${redoStrip()}${surpriseStrip()}${surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
     ${row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
@@ -349,6 +349,7 @@ function youTop() {
   const wk = Math.max(1, Math.ceil(dayGap(S.started || Object.keys(S.log).sort()[0] || today(), today()) / 7)), pats = noticed(), due = callsDue().length, tl = takesLive();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)), blooms = ORDER.filter(k => growth(k).bloom).length, started = ORDER.filter(k => growth(k).got).length;
   return `<header class="dayhead"><div><div class="sub">After ${wk} week${wk > 1 ? "s" : ""}</div><h1>Look at you go</h1></div>${pet(todayFace(), 92, true)}</header>
+  ${wrapMonths().length ? `<button class="surprise" data-wrapopen="${wrapMonths()[0]}"><span>📅</span><span><b>Monthly wraps</b><small>${wrapMonths().map(monthName).join(" · ")}</small></span><span class="go">Open</span></button>` : ""}
   <section class="panel treepanel"><canvas id="tree" aria-label="Your growth tree: one branch per skill, a leaf per technique learned, a blossom per technique mastered"></canvas>
     <div class="row2"><span class="small muted">${Tree.caption()}</span><button class="link small" id="treeReplay" style="white-space:nowrap">↻ Replay</button></div></section>
   <section class="panel"><div class="row2"><h3>Your six petals</h3><span class="small muted">${blooms ? `${blooms} in flower` : `${started} of 6 growing`}</span></div>
@@ -457,3 +458,76 @@ function bindRedo() {
   });
   const n = $("[data-rdnext]"); if (n) n.onclick = () => { R.i++; R.pick = null; render(); scrollTo(0, 0); };
 }
+
+/* ---- Monthly wrap: a story you tap through at the end of each month. Built automatically from what you did. ----
+   It appears on Today in the last two days of a month and the first week of the next, and stays under You for later. */
+const monthKey = d => d.slice(0, 7);
+const monthName = k => new Date(k + "-15T12:00:00").toLocaleDateString(undefined, { month: "long" });
+const prevMonth = k => { const d = new Date(k + "-15T12:00:00"); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
+function wrapDue() { // the month the wrap is about right now, if any
+  const t = today(), d = new Date(t + "T12:00:00"), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  if (d.getDate() >= last - 1) return monthKey(t);
+  if (d.getDate() <= 7) return prevMonth(monthKey(t));
+  return null;
+}
+const monthDays = k => Object.keys(S.log).filter(d => d.startsWith(k) && S.log[d]);
+const wrapMonths = () => { const ks = [...new Set(Object.keys(S.log).map(monthKey))].filter(k => k < monthKey(today()) || k === wrapDue()).sort().reverse(); return ks.filter(k => monthDays(k).length); };
+function wrapStrip() {
+  const k = wrapDue(); if (!k || !monthDays(k).length) return "";
+  const seen = (S.wrapsSeen || {})[k];
+  return `<button class="surprise ${seen ? "" : "wrapnew"}" data-wrapopen="${k}"><span>📅</span><span><b>Your ${monthName(k)} wrap</b><small>${seen ? "Tap to watch again" : "The month in a minute · what to adjust"}</small></span><span class="go">${seen ? "Open" : "Watch"}</span></button>`;
+}
+function wrapData(k) {
+  const inM = d => d && d.startsWith(k), pk = prevMonth(k), inP = d => d && d.startsWith(pk);
+  const days = monthDays(k), hist = (S.history || []).filter(h => inM(h.d)), prevHist = (S.history || []).filter(h => inP(h.d));
+  const skOf = h => { const t = T(h.id); if (t) return [t.sk]; const c = CH(h.id); return c ? c.sk : []; };
+  const bySk = Object.fromEntries(ORDER.map(k2 => [k2, 0])); hist.forEach(h => skOf(h).forEach(x => bySk[x] != null && bySk[x]++));
+  const top = ORDER.slice().sort((a, b) => bySk[b] - bySk[a]), totalSk = Object.values(bySk).reduce((a, b) => a + b, 0) || 1;
+  const learned = Object.entries(S.learned || {}).filter(([id, d]) => inM(d) && T(id)).map(([id]) => T(id));
+  const sc = hs => hs.filter(h => h.score > 0 && (T(h.id) || CH(h.id))).map(h => h.score), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const now = avg(sc(hist)), before = avg(sc(prevHist));
+  const best = hist.filter(h => h.score >= 4 && (T(h.id) || CH(h.id))).sort((a, b) => b.score - a.score || (b.at || 0) - (a.at || 0))[0];
+  const misses = (S.qmiss || []).filter(m => inM(m.d)), fixed = misses.filter(m => m.done);
+  const missSk = {}; misses.forEach(m => { const t = T(m.id); if (t) missSk[t.sk] = (missSk[t.sk] || 0) + 1; });
+  const used = hist.filter(h => h.type === "move" && h.r === "used").length, takes = (S.takes || []).filter(t => inM(t.d) && !t.gone).length;
+  const calls = (S.takes || []).filter(t => inM(t.resD) && (t.res === "right" || t.res === "wrong")), hit = calls.length ? Math.round(calls.filter(t => t.res === "right").length / calls.length * 100) : null;
+  let run = 0, bestRun = 0; const all = Array.from({ length: 31 }, (_, i) => `${k}-${String(i + 1).padStart(2, "0")}`).filter(d => d <= today() && new Date(d + "T12:00:00").getMonth() === new Date(k + "-15T12:00:00").getMonth());
+  all.forEach(d => { if (S.log[d] || isRest(d)) { run += S.log[d] ? 1 : 0; bestRun = Math.max(bestRun, run); } else run = 0; });
+  const moods = all.map(d => dayOf(d).m), mc = [0, 1, 2, 3].map(i => moods.filter(m => m === i).length), mostMood = mc.indexOf(Math.max(...mc));
+  const quiet = ORDER.filter(x => growth(x).got && bySk[x] === 0), weak = Object.entries(missSk).sort((a, b) => b[1] - a[1])[0];
+  const next = weak && weak[1] >= 3 ? { sk: weak[0], why: `${weak[1]} quiz misses this month, the most of any skill.` } : quiet.length ? { sk: quiet[0], why: `You didn't practise it once this month.` } : { sk: top[top.length - 1], why: `It got the least practice this month.` };
+  return { k, days: days.length, of: all.length, bestRun, bySk, top, totalSk, learned, now, before, best, misses: misses.length, fixed: fixed.length, used, takes, hit, calls: calls.length, moods, mc, mostMood, next };
+}
+let wrapS = null, wrapTimer = null;
+function wrapSlides(W) {
+  const M = monthName(W.k), sk = x => SKW[x], fmt = x => x == null ? "–" : x.toFixed(1);
+  const bars = W.top.filter(x => W.bySk[x]).map(x => `<div class="wbar" style="--k:var(--${x})"><span>${sk(x)}</span><i style="width:${Math.max(6, W.bySk[x] / W.bySk[W.top[0]] * 100)}%"></i><b>${W.bySk[x]}</b></div>`).join("");
+  const delta = W.now != null && W.before != null ? W.now - W.before : null;
+  return [
+    { k: "v", h: `<div class="wsub">Your</div><h1 class="wbig">${M}</h1><div class="petmid">${pet(W.days >= W.of * .6 ? "party" : "good", 150)}</div><p class="wlead">${W.days} day${W.days === 1 ? "" : "s"} practised${W.bestRun > 1 ? ` · best run ${W.bestRun} in a row` : ""}</p>` },
+    { k: W.top[0] || "q", h: `<div class="wsub">What you focused on</div><h1>Mostly ${sk(W.top[0])}</h1>${bars ? `<div class="wbars">${bars}</div>` : `<p>Not much practice to split this month.</p>`}<p class="wlead">${W.top.filter(x => W.bySk[x]).length} of 6 skills got practice.</p>` },
+    { k: "e", h: `<div class="wsub">What grew</div><h1 class="wnum">+${W.learned.length}</h1><p class="wlead">technique${W.learned.length === 1 ? "" : "s"} learned</p>${W.learned.slice(0, 4).map(t => `<div class="wchip" style="--k:var(--${t.sk})">${esc(t.t)}</div>`).join("")}${W.learned.length > 4 ? `<p class="small muted">and ${W.learned.length - 4} more</p>` : ""}` },
+    { k: "n", h: `<div class="wsub">How you performed</div><h1 class="wnum">${fmt(W.now)}<small>/5</small></h1><p class="wlead">average play score${delta != null ? `, ${delta >= 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} from ${monthName(prevMonth(W.k))}` : ""}</p>
+      <div class="wstats"><div><b>${W.misses}</b><span>quiz misses</span></div><div><b>${W.fixed}</b><span>fixed on redo</span></div></div>` },
+    { k: "s", h: `<div class="wsub">Out in the real world</div><div class="wstats big"><div><b>${W.used}</b><span>move${W.used === 1 ? "" : "s"} used for real</span></div><div><b>${W.takes}</b><span>take${W.takes === 1 ? "" : "s"} given</span></div>${W.hit != null ? `<div><b>${W.hit}%</b><span>of ${W.calls} calls right</span></div>` : ""}</div><p class="wlead">${W.used >= 4 ? "That's the part that actually changes things." : "This is where next month's gains are."}</p>` },
+    { k: "c", h: `<div class="wsub">How the month felt</div><h1>Mostly ${MOODS[W.mostMood].toLowerCase()}</h1><div class="wmoods">${W.moods.map(m => m == null ? `<i></i>` : miniFace(["sharp", "good", "sleepy", "soft"][m])).join("")}</div><p class="small muted">One face per day you checked in.</p>` },
+    W.best ? { k: (T(W.best.id) || {}).sk || "v", h: `<div class="wsub">Best moment</div><h1>${esc(itemTitle({ type: T(W.best.id) ? "learn" : "challenge", id: W.best.id }))}</h1><p class="wnum">${W.best.score}<small>/5</small></p><p class="wlead">${fmtDay(W.best.d)}</p>` } : null,
+    { k: W.next.sk, h: `<div class="wsub">Adjust for next month</div><h1>Put ${sk(W.next.sk)} first</h1><p class="wlead">${esc(W.next.why)}</p><button class="btn go wide" data-wrapfocus="${W.next.sk}">Make it my next focus</button><button class="link" data-go="today">Not now</button>` }
+  ].filter(Boolean);
+}
+function wrapView() {
+  const W = wrapData(wrapS.k), sl = wrapSlides(W), i = Math.min(wrapS.i, sl.length - 1), x = sl[i];
+  return `<div class="wrap" style="--k:var(--${x.k})"><div class="wprog">${sl.map((_, j) => `<i class="${j < i ? "done" : j === i ? "on" : ""}"></i>`).join("")}</div>
+    <button class="wclose" data-go="today" aria-label="Close">✕</button><div class="wtap"><button data-wprev aria-label="Back"></button><button data-wnext aria-label="Next"></button></div>
+    <div class="wslide">${x.h}</div></div>`;
+}
+function bindWrap() {
+  bindPet(); clearTimeout(wrapTimer);
+  $$("[data-go]").forEach(b => b.onclick = () => { clearTimeout(wrapTimer); wrapS = null; go(b.dataset.go); });
+  const n = wrapSlides(wrapData(wrapS.k)).length, step = d => { wrapS.i = Math.max(0, Math.min(n - 1, wrapS.i + d)); render(); };
+  $("[data-wprev]").onclick = () => step(-1); $("[data-wnext]").onclick = () => step(1);
+  const f = $("[data-wrapfocus]"); if (f) f.onclick = () => { setFocus(f.dataset.wrapfocus); clearTimeout(wrapTimer); wrapS = null; toast(`${SKW[f.dataset.wrapfocus]} is your focus now`); go("today"); };
+  if (wrapS.i < n - 1) wrapTimer = setTimeout(() => { if (view === "wrap") step(1); }, 6500); // stories move on by themselves; tap to go faster or back
+  S.wrapsSeen = S.wrapsSeen || {}; if (!S.wrapsSeen[wrapS.k]) { S.wrapsSeen[wrapS.k] = Date.now(); save(); syncSoon(); }
+}
+function openWrap(k) { wrapS = { k, i: 0 }; go("wrap"); }
