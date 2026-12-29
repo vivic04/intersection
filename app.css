@@ -720,3 +720,17 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .cmarks i{font-style:normal;font-weight:800;width:20px;text-align:center}
 .cmarks .m2{color:var(--good)}.cmarks .m1{color:var(--e)}.cmarks .m0{color:var(--bad)}
 #caseSay{min-height:110px}
+/* Cases v49 */
+.fchips{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{border:1px solid var(--line);background:var(--surface);color:var(--ink,inherit);border-radius:999px;padding:9px 13px;font:inherit;font-size:.88rem;line-height:1.2}
+.fchip.on{border-color:var(--k);background:color-mix(in srgb,var(--k) 18%,var(--surface))}
+.fchip.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 16%,var(--surface))}
+.fchip.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--surface));text-decoration:line-through}
+.fchip.miss{border-style:dashed;border-color:var(--good)}
+.fchip.dim{opacity:.4}
+.cchecks{display:flex;flex-wrap:wrap;gap:8px}
+.ctool{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.9rem}
+.ctool summary{cursor:pointer;font-weight:700;color:var(--k)}.ctool p{margin:6px 0 0}
+.clive{gap:8px}.clrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.clrow div{display:flex;gap:4px}.clrow button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
+.clrow button.on{background:var(--k);color:#000;border-color:var(--k)}

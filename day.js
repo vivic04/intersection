@@ -1,7 +1,7 @@
 /* ============ The daily loop (v43) ============ */
 // Morning play, a one-minute take, one move for real at midday, a ten-second check-in at night, a letter on Sunday.
 // Everything here is ADDED to the saved state (S.days, S.takes, S.stories, S.letters). Nothing older is rewritten.
-const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo", "wrap", "case", "wcase"];
+const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo", "wrap", "case", "wcase", "cmath"];
 const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
 
 /* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
@@ -157,7 +157,7 @@ function todayView() {
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
   ${wrapStrip()}${replayStrip()}${redoStrip()}${surpriseStrip()}${surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
-    ${row("case", hr < 12 ? "Commute" : "Any time", "Case of the day", caseDoneToday(), caseMode() === "quick" ? "3 min" : "5–8 min")}
+    ${row("case", hr < 12 ? "Commute" : "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
     ${isWeekend() ? row("wcase", "Weekend", "30-minute case, if you like", longDoneThisWeekend(), "30 min") : ""}
     ${row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
