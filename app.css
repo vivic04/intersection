@@ -781,3 +781,12 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .ivrate{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .ivrate button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}
 .ivrate button.on{background:var(--accent);color:#0d1320;border-color:var(--accent)}
+/* Midday: the backup challenge sits under today's move; the die tumbles on roll */
+.idea.alt{opacity:.95}.idea.alt .skl{text-transform:none;letter-spacing:0}
+.roll .die{transform-origin:50% 50%}
+.roll.rolling .die{animation:dieroll .56s cubic-bezier(.3,.7,.4,1)}
+@keyframes dieroll{0%{transform:rotate(0) scale(1)}30%{transform:rotate(200deg) scale(1.25) translateY(-4px)}65%{transform:rotate(330deg) scale(.92)}100%{transform:rotate(360deg) scale(1)}}
+.ideat.ideain{animation:ideain .3s ease-out}
+@keyframes ideain{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.roll.rolling .die,.ideat.ideain{animation:none}}
+.idea.alt .ideat{font-size:1.02rem;font-weight:600;line-height:1.4}.idea.alt .skl{font-size:.85rem}

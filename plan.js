@@ -240,7 +240,10 @@ function bindPlan() {
 }
 function bindPlanToday() {
   const gp = $("[data-goplan]"); if (gp) gp.onclick = () => { view = "plan"; render(); scrollTo(0, 0); };
-  const mo = $("[data-makeother]"); if (mo) mo.onclick = () => { S.makeN = (S.makeN || 0) + 1; save(); const y = scrollY; render(); scrollTo(0, y); };
+  // The die tumbles for half a second, lands on a new face, and the challenge changes.
+  const mo = $("[data-makeother]"); if (mo) mo.onclick = () => { if (mo.classList.contains("rolling")) return;
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, done = () => { S.makeN = (S.makeN || 0) + 1; save(); const y = scrollY; render(); scrollTo(0, y); const t = $("#ideat"); if (t && !reduce) t.classList.add("ideain"); };
+    if (reduce) return done(); mo.classList.add("rolling"); let f = 0; const die = mo.querySelector(".pips"), tick = setInterval(() => { if (die) die.setAttribute("d", PIPS[(f++ + (S.makeN || 0)) % 6]); }, 90); setTimeout(() => { clearInterval(tick); done(); }, 560); };
   const ns = $("[data-notesave]"); if (ns) ns.onclick = () => { const h = S.history.find(x => x.u === ns.dataset.notesave), v = $("#mvNote").value.trim(); if (!h) return;
     if (!v) return toast("Write a line first"); h.note = v; h.mt = Date.now(); noteEdit = null; save(); syncSoon(); render(); toast("Saved. It comes back next time."); };
   const ne = $("[data-noteedit]"); if (ne) ne.onclick = () => { noteEdit = ne.dataset.noteedit; render(); };

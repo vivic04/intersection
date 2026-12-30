@@ -279,11 +279,13 @@ function bindJudge() {
 }
 
 /* ---- Midday: use one move with a real person, or make a moment ---- */
+// Dice faces for the "roll again" button: 1 to 6 pips.
+const PIPS = ["M12 12h.01", "M8.5 8.5h.01M15.5 15.5h.01", "M8.5 8.5h.01M12 12h.01M15.5 15.5h.01", "M8.5 8.5h.01M15.5 8.5h.01M8.5 15.5h.01M15.5 15.5h.01", "M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01", "M8.5 8h.01M15.5 8h.01M8.5 12h.01M15.5 12h.01M8.5 16h.01M15.5 16h.01"];
 function middayView() {
   const mv = currentMove(), sk = focusSkill() || (mv ? T(mv.id).sk : "q"), lg = loggedToday();
   return `${closeBar()}<header class="dayhead"><div><div class="sub">Midday</div><h1>${lg && lg.r === "used" ? "Look at you, out in the world" : "Too quiet? Let's cause something."}</h1></div>${pet(lg && lg.r === "used" ? "sharp" : "good", 84, true)}</header>
-  ${lg && lg.r ? "" : `<section class="panel idea" style="--k:var(--${sk})"><div class="skl">${SKW[sk]}, for real</div><p class="ideat">${esc(makePrompt(sk))}</p><button class="roll" data-makeother><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 15.5h.01M12 12h.01M15.5 8.5h.01M8.5 15.5h.01" stroke-width="3" stroke-linecap="round"/></svg>Roll again</button></section>`}
   ${movePanel()}
+  ${lg && lg.r ? "" : `<section class="panel idea ${currentMove() ? "alt" : ""}" style="--k:var(--${sk})"><div class="skl">${currentMove() ? "No moment for that today? Make one instead" : SKW[sk] + ", for real"}</div><p class="ideat" id="ideat">${esc(makePrompt(sk))}</p><button class="roll" data-makeother aria-label="Roll a different one"><svg class="die" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path class="pips" d="${PIPS[(S.makeN || 0) % 6]}" stroke-width="3" stroke-linecap="round"/></svg>Roll again</button></section>`}
   <button class="btn soft wide" data-go="today">${lg && lg.r ? "Done" : "Back to today"}</button>`;
 }
 function bindMidday() { bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); bindMoves(); bindPlanToday(); }

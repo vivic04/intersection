@@ -140,7 +140,7 @@ function bindPmBank() {
   const pk = $("[data-pmskip]"); if (pk) pk.onclick = () => { S.livePm = null; save(); render(); };
 }
 // A story form left open (say, while practising live in Claude) comes back if iOS closed the app meanwhile.
-setTimeout(() => { try { if (S.storyDraft && !storyEdit) storyEdit = S.storyDraft; } catch (e) {} }, 0);
+let draftChecked = false; // restored once, the first time the story screen opens after the app starts
 const BQ_ALL = BQ.flatMap(([th, qs]) => qs.map(([id, q, hint, L]) => ({ id, q, hint, L, th })));
 const myQs = () => (S.storyQs || []).filter(x => !x.gone).map(x => ({ id: x.u, q: x.q, hint: "", th: "Your questions", mine: true }));
 const allQs = () => BQ_ALL.concat(myQs());
@@ -189,6 +189,7 @@ function storyFormHtml(E) {
     ${q ? liveBtn([q.id], "Practise this question live") : ""}${E.u ? `<button class="link small" data-stdel>Delete story</button>` : ""}</section>`;
 }
 function storyBankView() {
+  if (!draftChecked) { draftChecked = true; if (S.storyDraft && !storyEdit) { storyEdit = S.storyDraft; bankTab = "beh"; } }
   const E = storyEdit, list = storiesLive(), all = allQs(), covered = all.filter(x => storiesFor(x.id).length).length, base = BQ_ALL.filter(x => storiesFor(x.id).length).length;
   if (E) return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${storyFormHtml(E)}`;
   const pr = prac && qById(prac.id), ps = pr && storiesFor(pr.id)[0];
