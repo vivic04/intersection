@@ -38,10 +38,12 @@ const TRACK = { p1: "product", p2: "product", p3: "strategy", p4: "product", p5:
 // Curriculum order inside each track: basics first. Days interleave the two tracks.
 const CASE_ORDER = ["pb1", "pb2", "pb3", "pb4", "p2", "pb5", "pb7", "pb6", "p5", "p1", "pb8", "p4", "p7", "sb1", "sb6", "sb2", "sb3", "sb5", "sb7", "sb8", "sb4", "p6", "p3", "p8", "w4", "w3", "w6", "w5", "w1", "w2"];
 const casesRun = () => (S.history || []).filter(h => h.type === "case");
-const caseDoneToday = () => casesRun().some(h => h.d === today() && !["long", "live", "math"].includes(h.mode));
+// Playing the case live in Claude (and logging the scores) counts as doing it, same as playing it here.
+const liveCaseOf = h => h.mode === "live" && h.cid && !/^pmq:/.test(h.cid) && h.cid !== "pmloop" && caseData(h.cid);
+const caseDoneToday = () => casesRun().some(h => h.d === today() && (!["long", "live", "math"].includes(h.mode) || (liveCaseOf(h) && !liveCaseOf(h).weekend)));
 const weekendStart = () => { const wd = new Date(today() + "T12:00:00").getDay(); return addDays(today(), wd === 0 ? -1 : wd === 6 ? 0 : -((wd + 1) % 7)); };
 const isWeekend = () => [0, 6].includes(new Date().getDay());
-const longDoneThisWeekend = () => casesRun().some(h => h.mode === "long" && h.d >= weekendStart());
+const longDoneThisWeekend = () => casesRun().some(h => h.d >= weekendStart() && (h.mode === "long" || (liveCaseOf(h) && liveCaseOf(h).weekend)));
 function caseMode() { const m = dayOf(today()).m; return m === 0 ? "hard" : m === 3 ? "quick" : m === 2 ? "lite" : "lead"; }
 const hasSay = (c, mode) => c.say && c.kind === "play" && mode !== "lite" && mode !== "quick";
 const trackOf = c => c.track || TRACK[c.id] || "product";
@@ -141,9 +143,9 @@ Open with this, in your own words: ${c.brief}
 How to run it:
 - First ask me how I'd structure the problem. Don't suggest a structure.
 ${led === "candidate-led" ? `- Let me drive. Don't tell me what to look at. Wait for me to ask.
-- Reveal data only when I ask for something that matches the data bank below, and only that piece. Show numbers as a small table or a simple text bar chart.
+- Reveal data only when I ask for something that matches the data bank below, and only that piece. Show each piece of data as a real case exhibit, the way consulting and PM interviews do: draw it as a chart (bars to compare, a line for a trend, a funnel for drop-off) or a clean table, as a visual or artifact if you can, with a title, units and a source line like \"Exhibit 2\". Then stop and let me read it.
 - If I ask for something not in the bank, give a short, realistic answer that fits the case, or say it isn't available.
-- If I go down a weak path, let me, then ask one question that makes me notice.` : `- Guide me step by step with the key questions below, one at a time. Give me the matching data when I get there.`}
+- If I go down a weak path, let me, then ask one question that makes me notice.` : `- Guide me step by step with the key questions below, one at a time. Give me the matching data when I get there. Show each piece of data as a real case exhibit, the way consulting and PM interviews do: draw it as a chart (bars to compare, a line for a trend, a funnel for drop-off) or a clean table, as a visual or artifact if you can, with a title, units and a source line like \"Exhibit 2\". Then stop and let me read it.`}
 - Make me do at least one calculation out loud.
 - Push back once on my reasoning, like a real interviewer.
 ${twist ? `- Partway through, after I've worked through the early data, drop this update: ${twist.update}` : ""}
@@ -303,7 +305,9 @@ function bindCase(long) {
   $$("[data-clv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.clv.split(":").map(Number); S.liveCase.v[i] = n; save(); render(); });
   const cls = $("[data-clsave]"); if (cls) cls.onclick = () => { const L = S.liveCase, avg = Math.round(L.v.reduce((a, b) => a + b, 0) / 4 * 10) / 10, cc = L.cid === "pmloop" ? null : caseData(L.cid);
     S.history.push({ d: today(), type: "case", id: cc ? cc.moves.find(T) || "q15" : "e13", cid: L.cid, arch: cc ? cc.arch || null : "pmloop", mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix: (L.fix || "").trim() || null, xp: 25, kind: "practice", at: Date.now(), u: uid() });
-    S.liveCase = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Live round logged."); render(); };
+    // The case you played live is finished: clear it so it doesn't come back as a fresh case, and go back to Today.
+    if (S.caseRun && S.caseRun.cid === L.cid) S.caseRun = null;
+    S.liveCase = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Case done, played live."); go("today"); };
   const clk = $("[data-clskip]"); if (clk) clk.onclick = () => { S.liveCase = null; save(); render(); };
   const st = $("[data-cstart]"); if (st) st.onclick = () => { r.i = 0; again(true); };
   $$("[data-fpick]").forEach(b => b.onclick = () => { const f = FRAMES[c.arch], x = b.dataset.fpick; r.fsel = r.fsel || [];

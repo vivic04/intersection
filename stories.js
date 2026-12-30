@@ -106,7 +106,7 @@ Ask me: "${q.q}"
 
 How to run it:
 - Let me ask clarifying questions first and answer them briefly and realistically. If I don't ask any, note it.
-- Let me drive. Don't give me a structure. If I ask for data, make up realistic numbers and show them as a small table.
+- Let me drive. Don't give me a structure. If I ask for data, make up realistic numbers. Show each piece of data as a real case exhibit, the way consulting and PM interviews do: draw it as a chart (bars to compare, a line for a trend, a funnel for drop-off) or a clean table, as a visual or artifact if you can, with a title, units and a source line like \"Exhibit 2\". Then stop and let me read it.
 ${q.arch === "sizing" ? "- Make me say every assumption and do the maths out loud. Check my arithmetic.\n" : ""}- Push back once on my reasoning, like a real interviewer.
 - Keep your turns short. No hints or feedback until the end.
 ${f ? `\nA strong answer covers (keep this to yourself): ${f.good.join("; ")}.` : ""}${q.th === "AI product" ? `\nThis is an AI product question. Also probe the AI judgment a strong AI PM shows: when not to use AI at all, how they'd evaluate quality (test sets, failure cases, human review), what happens when the model is wrong, cost per use and latency, trust, safety and privacy, and where a human stays in the loop.` : ""}
