@@ -285,10 +285,11 @@ function middayView() {
   const mv = currentMove(), sk = focusSkill() || (mv ? T(mv.id).sk : "q"), lg = loggedToday();
   return `${closeBar()}<header class="dayhead"><div><div class="sub">Midday</div><h1>${lg && lg.r === "used" ? "Look at you, out in the world" : "Too quiet? Let's cause something."}</h1></div>${pet(lg && lg.r === "used" ? "sharp" : "good", 84, true)}</header>
   ${movePanel()}
-  ${lg && lg.r ? "" : `<section class="panel idea ${currentMove() ? "alt" : ""}" style="--k:var(--${sk})"><div class="skl">${currentMove() ? "No moment for that today? Make one instead" : SKW[sk] + ", for real"}</div><p class="ideat" id="ideat">${esc(makePrompt(sk))}</p><button class="roll" data-makeother aria-label="Roll a different one"><svg class="die" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path class="pips" d="${PIPS[(S.makeN || 0) % 6]}" stroke-width="3" stroke-linecap="round"/></svg>Roll again</button></section>`}
+  ${lg && lg.r ? "" : currentMove() && !(S.midAlt === today()) ? `<button class="link" data-midalt>No moment for this today? Roll a different one</button>` : `<section class="panel idea ${currentMove() ? "alt" : ""}" style="--k:var(--${sk})"><div class="skl">${currentMove() ? "Instead of today's move" : SKW[sk] + ", for real"}</div><p class="ideat" id="ideat">${esc(makePrompt(sk))}</p><button class="roll" data-makeother aria-label="Roll a different one"><svg class="die" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path class="pips" d="${PIPS[(S.makeN || 0) % 6]}" stroke-width="3" stroke-linecap="round"/></svg>Roll again</button></section>`}
   <button class="btn soft wide" data-go="today">${lg && lg.r ? "Done" : "Back to today"}</button>`;
 }
-function bindMidday() { bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); bindMoves(); bindPlanToday(); }
+function bindMidday() { bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); bindMoves(); bindPlanToday();
+  const ma = $("[data-midalt]"); if (ma) ma.onclick = () => { S.midAlt = today(); save(); render(); const t = $("#ideat"); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); }; }
 
 /* ---- Night: one number and a tag or two ---- */
 const TAGS = ["Quiet day", "Saw friends", "Family", "Gym", "Presented", "Built something", "Late night", "Alone a lot"];

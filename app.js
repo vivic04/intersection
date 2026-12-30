@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "60";
+const APP_VERSION = "61";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -1917,6 +1917,14 @@ function pickMove(exclude) {
   return pool.sort((a, b) => score(b) - score(a))[0].id;
 }
 // A move stays for up to 3 days. It changes the day after you use it, or after 3 days without a chance.
+// Work or everyday life: alternates day by day, everyday life on weekends, and you can flip it for today.
+function moveIsLife(m) {
+  if (!IX.life || !IX.life[m.id]) return false;
+  const d = today(), o = (S.moveMode || {})[d];
+  if (o) return o === "life";
+  const wd = new Date(d + "T12:00:00").getDay();
+  return wd === 0 || wd === 6 || dayGap(m.since || d, d) % 2 === 1;
+}
 function currentMove() {
   const d = today(), m = S.move;
   if (m && T(m.id) && m.since) {
@@ -1958,10 +1966,12 @@ function movePanel() {
   else check = `<div class="mvcheck"><span>${evening ? "How did it go today?" : "Tonight, log how it went:"}</span>
       <div><button data-mvlog="used">Used it</button><button data-mvlog="missed">Moment came, missed it</button><button data-mvlog="none">No chance</button></div>
       <button class="mvsaw" data-mvsaw>Saw someone else use it</button></div>`;
+  const life = moveIsLife(m), L = IX.life && IX.life[m.id];
   return `<section class="panel movepanel" style="--k:var(--${t.sk})">
     <div class="row2"><h3>Today's move</h3><button class="link small" data-mvswap>Swap</button></div>
-    <p class="mvwhen">Best moment: ${esc(w.u)}</p>
-    <p class="mvdo">${esc(missionText({ text: t.m }))}</p>
+    <p class="mvmode">${life ? "Everyday life" : "At work"}${L ? ` · <button class="link small" data-mvmode>${life ? "Work version instead" : "Everyday version instead"}</button>` : ""}</p>
+    <p class="mvwhen">Best moment: ${esc(life && L ? L[0] : w.u)}</p>
+    <p class="mvdo">${esc(life && L ? L[1] : missionText({ text: t.m }))}</p>
     <details class="mvhow"><summary>${esc(t.t)} · day ${Math.min(day, MOVE_DAYS)} of ${MOVE_DAYS} · <span class="mvdots" title="Real uses toward Owned">${dots}</span></summary>
       <ol>${t.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol></details>
     ${lg && lg.r === "used" ? "" : lastTimeFor(m.id)}
@@ -2152,6 +2162,7 @@ function surpriseStrip() {
   return `<button class="surprise" data-surprise><span>⚡</span><span><b>Surprise situation</b><small>About 60 seconds · from what you've covered</small></span><span class="go">Go</span></button>`;
 }
 function bindMoves() {
+  const mm = $("[data-mvmode]"); if (mm) mm.onclick = () => { const m = currentMove(); if (!m) return; S.moveMode = Object.assign({}, S.moveMode, { [today()]: moveIsLife(m) ? "work" : "life" }); save(); const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-mvlog]").forEach(b => b.onclick = () => logMove(b.dataset.mvlog));
   $$("[data-mvrate]").forEach(b => b.onclick = () => rateMove(b.dataset.mvrate));
   const sw = $("[data-mvswap]"); if (sw) sw.onclick = swapMove;

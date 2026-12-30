@@ -790,3 +790,4 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 @keyframes ideain{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.roll.rolling .die,.ideat.ideain{animation:none}}
 .idea.alt .ideat{font-size:1.02rem;font-weight:600;line-height:1.4}.idea.alt .skl{font-size:.85rem}
+.mvmode{margin:-2px 0 2px;font-size:.8rem;font-weight:700;color:var(--k);text-transform:uppercase;letter-spacing:.04em}.mvmode .link{text-transform:none;letter-spacing:0;font-weight:600}
