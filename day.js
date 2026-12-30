@@ -170,7 +170,8 @@ function todayView() {
   ${change && change.y ? `<p class="small muted">This week's change: ${esc(change.c)}</p>` : ""}
   ${!isStandalone() && ios ? `<div class="install"><b>Install on your iPhone</b><p class="small muted">In Safari, tap Share, then "Add to Home Screen".</p></div>` : ""}`;
 }
-function go(v) { view = v; if (v === "take") takeDraft = null; if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
+function go(v) { view = v; if (v === "take" && takeDraft && takeDraft.d !== today()) takeDraft = null; // today's take (and a half-done answer) stays put all day
+  if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
 function bindDay() {
   bindPet(); bindRecheck(); bindVacation();
   $$("[data-ivhub]").forEach(b => b.onclick = () => { ivHubU = b.dataset.ivhub; ivPanel = null; go("iv"); });
@@ -221,11 +222,11 @@ function nextTake() {
 const takeCarried = () => !!(S.takeCur && S.takeCur.from < today() && !(S.takes || []).some(t => t.q === S.takeCur.q));
 function takeView() {
   const done = takesLive().find(t => t.d === today());
-  if (!takeDraft) takeDraft = { skip: 0, own: false, q: "", days: 30, a: null, sure: 70, why: "", saved: null };
+  if (!takeDraft) takeDraft = done ? { d: today(), saved: done } : { d: today(), skip: 0, own: false, q: "", days: 30, a: null, sure: 70, why: "", saved: null };
   const D = takeDraft;
   if (D.saved) { const t = D.saved; return `${closeBar()}<div class="petmid">${pet("sharp", 132, true)}</div>
     <section class="panel"><b class="big2">Locked in: ${t.a}, ${t.sure}% sure</b><p>No take-backs. ${t.op ? `I'll ask again around ${fmtDay(t.check)} and see if you still agree with yourself.` : `I'll ask on ${fmtDay(t.check)} and we'll see who was right.`}</p></section>
-    <p class="muted">Next time someone asks "What do you think?", you're already armed.</p><button class="btn go wide" data-go="today">Done</button>`; }
+    ${t.q ? `<p class="small muted">${esc(t.q)}</p>` : ""}<p class="muted">Next time someone asks "What do you think?", you're already armed.</p><button class="btn go wide" data-go="today">Done</button><button class="link" data-tkmore>Give another one</button>`; }
   const t = pickTake();
   return `${closeBar()}<header><div class="sub">Hot take, 1 minute</div>${D.own ? `<h1>What's your call?</h1>` : `<h1>${esc(t[0])}</h1>`}</header>
   ${done ? `<p class="small muted">You've given one today. More is fine.</p>` : !D.own && takeCarried() ? `<p class="small muted">Rolled over from ${fmtDay(S.takeCur.from)}. Still waiting on your call.</p>` : ""}
@@ -240,6 +241,7 @@ function takeView() {
 }
 function bindTake() {
   bindPet(); $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+  const more = $("[data-tkmore]"); if (more) more.onclick = () => { takeDraft = { d: today(), skip: 0, own: false, q: "", days: 30, a: null, sure: 70, why: "", saved: null }; render(); scrollTo(0, 0); };
   const D = takeDraft; if (!D || D.saved) return;
   const keep = () => { const w = $("#tkWhy"), q = $("#tkQ"), n = $("#tkDays"); if (w) D.why = w.value; if (q) D.q = q.value; if (n) D.days = +n.value; };
   const again = () => { keep(); const y = scrollY; render(); scrollTo(0, y); };
