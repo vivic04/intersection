@@ -52,6 +52,18 @@ const BQ = [
 // Product questions, practised live like interview cases. Each uses one of the case types, so live scores and
 // "fix this" notes land in the same history your cases use, and both feed each other's prompts.
 const PMQ = [
+  ["AI product", [
+    ["pa1", "Should this banking feature use AI at all? How do you decide?", "newproduct"],
+    ["pa2", "Your chatbot is 92% accurate in testing. Is that good enough to launch?", "evals"],
+    ["pa3", "A cheaper model is 3% worse on your evals. Do you switch?", "evals"],
+    ["pa4", "How would you measure whether an AI copilot actually saves people time?", "northstar"],
+    ["pa5", "How would you handle hallucinations in a customer-facing AI product?", "launch"],
+    ["pa6", "Build, buy or fine-tune: how do you choose for a new AI feature?", "buildbuy"],
+    ["pa7", "How would you price a feature whose cost goes up with every use?", "pricing"],
+    ["pa8", "Design an AI agent that does a task end to end. Where do you keep a human in the loop?", "design"],
+    ["pa9", "Usage of your AI feature fell 30% after the launch buzz. Why, and what now?", "retention"],
+    ["pa10", "Users say the AI assistant 'feels off' but your metrics look fine. What do you do?", "metricdrop"],
+  ]],
   ["Product sense", [
     ["pq1", "Design a product that helps first-time investors get started.", "design"],
     ["pq2", "Pick an app you use every day. How would you improve it?", "design"],
@@ -97,7 +109,7 @@ How to run it:
 - Let me drive. Don't give me a structure. If I ask for data, make up realistic numbers and show them as a small table.
 ${q.arch === "sizing" ? "- Make me say every assumption and do the maths out loud. Check my arithmetic.\n" : ""}- Push back once on my reasoning, like a real interviewer.
 - Keep your turns short. No hints or feedback until the end.
-${f ? `\nA strong answer covers (keep this to yourself): ${f.good.join("; ")}.` : ""}
+${f ? `\nA strong answer covers (keep this to yourself): ${f.good.join("; ")}.` : ""}${q.th === "AI product" ? `\nThis is an AI product question. Also probe the AI judgment a strong AI PM shows: when not to use AI at all, how they'd evaluate quality (test sets, failure cases, human review), what happens when the model is wrong, cost per use and latency, trust, safety and privacy, and where a human stays in the loop.` : ""}
 ${feedbackBlock(q.arch)}
 At the end, ask for a 30-second summary of my recommendation. Then score me 1–5 on Structure, Asking the right questions, Insight and analysis, and Communication. Put the scores on one line like "Scores: 4 3 4 3", say what landed, name the one thing to fix, and show what a strong answer would have covered.`;
 }
@@ -130,7 +142,9 @@ function bindPmBank() {
   $$("[data-pmlive]").forEach(b => b.onclick = e => { e.preventDefault(); openPmLive([b.dataset.pmlive]); render(); });
   $$("[data-pmlivebtn]").forEach(a => a.onclick = () => openPmLive([a.dataset.pmlivebtn], a));
   const mk = $("[data-pmmock]"); if (mk) mk.onclick = () => { // one from three different themes, weakest types first
-    const pick = PMQ.map(([th]) => PMQ_ALL.filter(x => x.th === th)).map(qs => qs.slice().sort((a, b) => (pmqLast(a.id) ? 1 : 0) - (pmqLast(b.id) ? 1 : 0) || Math.random() - 0.5)[0]).sort(() => Math.random() - 0.5).slice(0, 3);
+    const fresh = qs => qs.slice().sort((a, b) => (pmqLast(a.id) ? 1 : 0) - (pmqLast(b.id) ? 1 : 0) || Math.random() - 0.5)[0];
+    const ai = fresh(PMQ_ALL.filter(x => x.th === "AI product")), rest = PMQ.filter(([th]) => th !== "AI product").map(([th]) => fresh(PMQ_ALL.filter(x => x.th === th))).sort(() => Math.random() - 0.5).slice(0, 2);
+    const pick = [ai].concat(rest);
     openPmLive(pick.map(x => x.id)); render(); };
   $$("[data-pmv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.pmv.split(":").map(Number); const f = $("#pmfix"); if (f) S.livePm.fix = f.value; S.livePm.v[i] = n; save(); render(); });
   const pf = $("#pmfix"); if (pf) pf.oninput = () => { S.livePm.fix = pf.value; save(); };
