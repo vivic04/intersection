@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "61";
+const APP_VERSION = "62";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -1968,7 +1968,7 @@ function movePanel() {
       <button class="mvsaw" data-mvsaw>Saw someone else use it</button></div>`;
   const life = moveIsLife(m), L = IX.life && IX.life[m.id];
   return `<section class="panel movepanel" style="--k:var(--${t.sk})">
-    <div class="row2"><h3>Today's move</h3><button class="link small" data-mvswap>Swap</button></div>
+    <div class="row2"><h3>Today's move</h3><button class="roll mvdice" data-mvswap aria-label="Roll a different move"><svg class="die" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path class="pips" d="${PIPS[dayHash(m.id) % 6]}" stroke-width="3" stroke-linecap="round"/></svg></button></div>
     <p class="mvmode">${life ? "Everyday life" : "At work"}${L ? ` · <button class="link small" data-mvmode>${life ? "Work version instead" : "Everyday version instead"}</button>` : ""}</p>
     <p class="mvwhen">Best moment: ${esc(life && L ? L[0] : w.u)}</p>
     <p class="mvdo">${esc(life && L ? L[1] : missionText({ text: t.m }))}</p>
@@ -2165,7 +2165,11 @@ function bindMoves() {
   const mm = $("[data-mvmode]"); if (mm) mm.onclick = () => { const m = currentMove(); if (!m) return; S.moveMode = Object.assign({}, S.moveMode, { [today()]: moveIsLife(m) ? "work" : "life" }); save(); const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-mvlog]").forEach(b => b.onclick = () => logMove(b.dataset.mvlog));
   $$("[data-mvrate]").forEach(b => b.onclick = () => rateMove(b.dataset.mvrate));
-  const sw = $("[data-mvswap]"); if (sw) sw.onclick = swapMove;
+  // The die tumbles, lands, then the new move appears (instantly with Reduce Motion on).
+  const sw = $("[data-mvswap]"); if (sw) sw.onclick = () => { if (sw.classList.contains("rolling")) return;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return swapMove();
+    sw.classList.add("rolling"); let f = 0; const pip = sw.querySelector(".pips"), tick = setInterval(() => { if (pip) pip.setAttribute("d", PIPS[f++ % 6]); }, 90);
+    setTimeout(() => { clearInterval(tick); swapMove(); const d = $(".movepanel .mvdo"); if (d) d.classList.add("ideain"); }, 560); };
   const sa = $("[data-mvsaw]"); if (sa) sa.onclick = sawMove;
   const un = $("[data-mvundo]"); if (un) un.onclick = undoMove;
   const su = $("[data-surprise]"); if (su) su.onclick = () => startSession("practice", surpriseItem());
