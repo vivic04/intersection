@@ -156,12 +156,17 @@ function allNotes() {
   const b = moveLogs().filter(h => h.note && T(h.id)).map(h => ({ d: h.d, at: h.at, id: h.id, label: T(h.id).t, note: h.note, o: h.o }));
   // Lessons you add yourself, and the "fix this" note from live case rounds.
   const c = (S.lessons || []).filter(l => !l.gone && l.note).map(l => ({ d: l.d, at: l.at, id: l.id || null, label: l.about || "Your lesson", note: l.note, mine: l.u }));
-  const e = (S.history || []).filter(h => h.type === "case" && h.mode === "live" && h.fix).map(h => ({ d: h.d, at: h.at, label: "Live case" + (typeof caseData === "function" && caseData(h.cid) ? " · " + caseData(h.cid).title : ""), note: h.fix }));
+  // Live rounds: only the latest fix per case or question, however many times it was logged.
+  const lastFix = new Map(); (S.history || []).filter(h => h.type === "case" && h.mode === "live" && h.fix).forEach(h => { const k = h.cid || h.u; if (!lastFix.has(k) || (h.at || 0) >= (lastFix.get(k).at || 0)) lastFix.set(k, h); });
+  const e = [...lastFix.values()].map(h => ({ d: h.d, at: h.at, label: (/^pmq:/.test(h.cid || "") ? "PM question" : "Live case") + (typeof caseData === "function" && caseData(h.cid) ? " · " + caseData(h.cid).title : ""), note: h.fix }));
   // One lesson per idea: the same note logged twice (or saved both as a lesson and a rep note) shows once,
   // keeping the copy you can delete, then the one tied to a technique, then the newest.
   const best = new Map(), key = n => String(n.note).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), rank = n => (n.mine ? 4 : 0) + (n.id ? 2 : 0);
   a.concat(b, c, e).forEach(n => { const k = key(n), cur = best.get(k); if (!cur || rank(n) > rank(cur) || (rank(n) === rank(cur) && (n.at || 0) > (cur.at || 0))) best.set(k, n); });
-  return [...best.values()].sort((x, y) => (y.at || 0) - (x.at || 0));
+  // Near-repeats too: if one note is just a longer or shorter version of another, keep one.
+  const out = [...best.values()].sort((x, y) => (y.at || 0) - (x.at || 0)), kept = [];
+  out.forEach(n => { const k = key(n); if (k.length >= 12 && kept.some(m => { const j = key(m); return j.includes(k) || k.includes(j); })) return; kept.push(n); });
+  return kept;
 }
 function lastTimeHtml(n) { return n ? `<p class="lasttime"><b>Last time, ${fmtDay(n.d)}:</b> ${esc(n.note)}</p>` : ""; }
 // Shown inside a play when you've used this technique in real life before.
