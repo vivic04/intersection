@@ -792,3 +792,5 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .idea.alt .ideat{font-size:1.02rem;font-weight:600;line-height:1.4}.idea.alt .skl{font-size:.85rem}
 .mvmode{margin:-2px 0 2px;font-size:.8rem;font-weight:700;color:var(--k);text-transform:uppercase;letter-spacing:.04em}.mvmode .link{text-transform:none;letter-spacing:0;font-weight:600}
 .mvdice{min-height:40px;min-width:40px;justify-content:center;align-self:center}.mvdo.ideain{animation:ideain .3s ease-out}
+.lsedit textarea{min-height:76px;margin:6px 0}
+.noteacts{display:flex;gap:18px;margin-top:6px}.noteacts .link{padding:6px 0;min-height:32px}

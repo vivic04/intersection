@@ -392,7 +392,16 @@ function mapView() {
   <div id="momentlist">${momentsView()}</div>`;
 }
 function storiesView() { return storyBankView(); } // the story bank lives in stories.js
-let lessonOpen = false;
+let lessonOpen = false, lessonEdit = null;
+// Find the note behind a lesson, wherever it lives: your own lesson, a move note, a practice note, or a live-round fix.
+function lessonSource(src) {
+  const [k, u] = String(src).split(/:(.*)/s);
+  if (k === "mine") { const l = (S.lessons || []).find(x => x.u === u); return l && { get: () => l.note, set: v => { l.note = v; l.mt = Date.now(); if (!v) l.gone = true; } }; }
+  if (k === "rep") { const r = (S.reps || []).find(x => x.u === u); return r && { get: () => r.note, set: v => { r.note = v; r.mt = Date.now(); } }; }
+  if (k === "move") { const h = (S.history || []).find(x => x.u === u); return h && { get: () => h.note, set: v => { h.note = v; h.mt = Date.now(); } }; }
+  if (k === "fix") { const h = (S.history || []).find(x => x.u === u); return h && { get: () => h.fix, set: v => { h.fix = v || null; h.mt = Date.now(); } }; }
+  return null;
+}
 function lessonsView() {
   const notes = allNotes();
   const form = lessonOpen ? `<section class="panel"><h3>New lesson</h3>
@@ -402,10 +411,12 @@ function lessonsView() {
     : `<button class="btn go wide" data-lsnew>Add a lesson</button>`;
   return `<header><div class="sub">Library</div><h1>Lessons from real life</h1></header>${libTabs()}
   <p class="small muted">From notes on moves you used for real, plan practice, live cases, and anything you add. If one is tied to a technique, it comes back in that play.</p>${form}
-  ${notes.length ? `<section class="panel">${notes.map((n, i) => `<div class="noterow"><p>${esc(n.note)}</p><small>${fmtDay(n.d)} · ${esc(n.label)}</small> <button class="link small" data-tostory="${i}">Make it a story</button>${n.mine ? ` <button class="link small" data-lsdel="${esc(n.mine)}">Delete</button>` : ""}</div>`).join("")}</section>` : ""}`;
+  ${notes.length ? `<section class="panel">${notes.map((n, i) => lessonEdit === n.src ? `<div class="noterow lsedit"><label class="small muted" for="lsE">${esc(n.label)}</label><textarea id="lsE">${esc(n.note)}</textarea>
+      <div class="btnrow"><button class="btn go" data-lsesave="${esc(n.src)}">Save</button><button class="btn ghost" data-lsecancel>Cancel</button></div></div>`
+    : `<div class="noterow"><p>${esc(n.note)}</p><small>${fmtDay(n.d)} · ${esc(n.label)}</small><div class="noteacts"><button class="link small" data-lsedit="${esc(n.src)}">Edit</button><button class="link small" data-tostory="${i}">Make it a story</button><button class="link small" data-lsrm="${esc(n.src)}">Delete</button></div></div>`).join("")}</section>` : ""}`;
 }
 function bindLibTabs() {
-  $$("[data-libtab]").forEach(b => b.onclick = () => { libTab = b.dataset.libtab; storyEdit = null; lessonOpen = false; render(); scrollTo(0, 0); });
+  $$("[data-libtab]").forEach(b => b.onclick = () => { libTab = b.dataset.libtab; storyEdit = null; lessonOpen = false; lessonEdit = null; render(); scrollTo(0, 0); });
   const open = e => { storyEdit = e; libTab = "stories"; render(); scrollTo(0, 0); };
   const nw = $("[data-stnew]"); if (nw) nw.onclick = () => open({ t: "", b: ["", "", ""], g: "" });
   $$("[data-stedit]").forEach(b => b.onclick = () => { const s = storiesLive().find(x => x.u === b.dataset.stedit); open({ u: s.u, t: s.t, b: s.b.slice(), g: s.g }); });
@@ -419,8 +430,12 @@ function bindLibTabs() {
     S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note, about: t ? t.t : about, id: t ? t.id : null });
     lessonOpen = false; save(); syncSoon(); render(); toast(t ? "Saved. It'll come back in that play" : "Lesson saved");
   };
-  $$("[data-lsdel]").forEach(b => b.onclick = () => { const l = (S.lessons || []).find(x => x.u === b.dataset.lsdel); if (!l) return; l.gone = true; l.mt = Date.now(); save(); syncSoon(); render();
-    undoToast("Lesson deleted", () => { l.gone = false; l.mt = Date.now(); save(); syncSoon(); render(); }); });
+  $$("[data-lsedit]").forEach(b => b.onclick = () => { lessonEdit = b.dataset.lsedit; lessonOpen = false; render(); setTimeout(() => { const t = $("#lsE"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 50); });
+  const lec = $("[data-lsecancel]"); if (lec) lec.onclick = () => { lessonEdit = null; render(); };
+  const les = $("[data-lsesave]"); if (les) { les.onmousedown = e => e.preventDefault(); les.onclick = () => { const s = lessonSource(les.dataset.lsesave), v = $("#lsE").value.trim(); if (!s) return;
+    if (!v) return toast("Write something, or use Delete"); s.set(v); lessonEdit = null; save(); syncSoon(); render(); toast("Lesson updated"); }; }
+  $$("[data-lsrm]").forEach(b => b.onclick = () => { const s = lessonSource(b.dataset.lsrm); if (!s) return; const old = s.get(); s.set(""); save(); syncSoon(); render();
+    undoToast("Lesson deleted", () => { if (b.dataset.lsrm.startsWith("mine:")) { const l = (S.lessons || []).find(x => "mine:" + x.u === b.dataset.lsrm); if (l) l.gone = false; } s.set(old); save(); syncSoon(); render(); }); });
   const sv = $("[data-stsave]"); if (sv) sv.onclick = () => {
     const t = $("#stT").value.trim(); if (!t) return toast("Give it a name first");
     const v = { t, b: [0, 1, 2].map(i => $("#st" + i).value.trim()), g: $("#stG").value.trim(), mt: Date.now() }, s = storyEdit.u && S.stories.find(x => x.u === storyEdit.u);

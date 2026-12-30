@@ -152,13 +152,14 @@ function lastNote(match) {
   return allNotes().find(match) || null;
 }
 function allNotes() {
-  const a = repsOf().filter(r => r.note).map(r => ({ d: r.d, at: r.at, g: r.g, label: REP[r.g] ? REP[r.g].one : "Practice", note: r.note, o: r.o }));
-  const b = moveLogs().filter(h => h.note && T(h.id)).map(h => ({ d: h.d, at: h.at, id: h.id, label: T(h.id).t, note: h.note, o: h.o }));
+  // src says where each lesson lives, so editing or deleting it changes the original note.
+  const a = repsOf().filter(r => r.note).map(r => ({ d: r.d, at: r.at, g: r.g, label: REP[r.g] ? REP[r.g].one : "Practice", note: r.note, o: r.o, src: "rep:" + r.u }));
+  const b = moveLogs().filter(h => h.note && T(h.id)).map(h => ({ d: h.d, at: h.at, id: h.id, label: T(h.id).t, note: h.note, o: h.o, src: "move:" + h.u }));
   // Lessons you add yourself, and the "fix this" note from live case rounds.
-  const c = (S.lessons || []).filter(l => !l.gone && l.note).map(l => ({ d: l.d, at: l.at, id: l.id || null, label: l.about || "Your lesson", note: l.note, mine: l.u }));
+  const c = (S.lessons || []).filter(l => !l.gone && l.note).map(l => ({ d: l.d, at: l.at, id: l.id || null, label: l.about || "Your lesson", note: l.note, mine: l.u, src: "mine:" + l.u }));
   // Live rounds: only the latest fix per case or question, however many times it was logged.
   const lastFix = new Map(); (S.history || []).filter(h => h.type === "case" && h.mode === "live" && h.fix).forEach(h => { const k = h.cid || h.u; if (!lastFix.has(k) || (h.at || 0) >= (lastFix.get(k).at || 0)) lastFix.set(k, h); });
-  const e = [...lastFix.values()].map(h => ({ d: h.d, at: h.at, label: (/^pmq:/.test(h.cid || "") ? "PM question" : "Live case") + (typeof caseData === "function" && caseData(h.cid) ? " · " + caseData(h.cid).title : ""), note: h.fix }));
+  const e = [...lastFix.values()].map(h => ({ d: h.d, at: h.at, label: (/^pmq:/.test(h.cid || "") ? "PM question" : "Live case") + (typeof caseData === "function" && caseData(h.cid) ? " · " + caseData(h.cid).title : ""), note: h.fix, src: "fix:" + h.u }));
   // One lesson per idea: the same note logged twice (or saved both as a lesson and a rep note) shows once,
   // keeping the copy you can delete, then the one tied to a technique, then the newest.
   const best = new Map(), key = n => String(n.note).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), rank = n => (n.mine ? 4 : 0) + (n.id ? 2 : 0);

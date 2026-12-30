@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "66";
+const APP_VERSION = "67";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -242,7 +242,7 @@ function mergeStates(L, R) {
   const hk = h => h.u || [h.d, h.type, h.id, h.xp, h.score, h.kind, h.at || ""].join("|");
   M.removed = [...new Set([...(M.removed || []), ...(R.removed || [])])];
   M.repsGone = [...new Set([...(M.repsGone || []), ...(R.repsGone || [])])];
-  const rs = new Map((M.reps || []).map(r => [r.u, r])); for (const r of R.reps || []) if (!rs.has(r.u)) rs.set(r.u, r);
+  const rs = new Map((M.reps || []).map(r => [r.u, r])); for (const r of R.reps || []) if (!rs.has(r.u) || (r.mt || 0) > (rs.get(r.u).mt || 0)) rs.set(r.u, r); // an edited note (newer mt) wins
   M.reps = [...rs.values()].filter(r => !M.repsGone.includes(r.u)).sort((a, b) => (a.at || 0) - (b.at || 0));
   mergeDay(M, L, R);
   const hs = new Map((M.history || []).map(h => [hk(h), h])); for (const h of R.history || []) { const o = hs.get(hk(h)); if (!o || (h.mt || 0) > (o.mt || 0)) hs.set(hk(h), h); }
