@@ -171,7 +171,7 @@ function bindIv() {
   $$("[data-ivmock]").forEach(a => a.onclick = () => { ivSaveFields(iv); save(); ivOpen(ivMockPrompt(iv, +a.dataset.ivmock), a, "mock" + a.dataset.ivmock); setTimeout(render, 50); });
   $$("[data-ivwhy]").forEach(a => a.onclick = () => { ivSaveFields(iv); save(); ivOpen(ivWhyPrompt(iv), a, "why"); setTimeout(render, 50); });
   const bk = $("[data-ivback]"); if (bk) { bk.onmousedown = e => e.preventDefault(); bk.onclick = () => { const L = S.liveIv, fix = ($("#ivFix").value || "").trim();
-    if (fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: fix, about: "Interview · " + iv.company, qid: null }); }
+    if (fix) addLesson({ note: fix, about: "Interview · " + iv.company, qid: null });
     if (/^mock/.test(L.what)) { iv.done = iv.done || {}; iv.done[L.what] = iv.done[L.what] || today(); }
     S.reps.push({ u: uid(), d: today(), g: "mock", live: false, o: "", note: fix, at: Date.now() });
     S.history.push({ d: today(), type: "rep", id: "c1", what: "Interview mock · " + iv.company, xp: 25, kind: "practice", at: Date.now(), u: uid() }); S.xp = deriveXP();
@@ -182,7 +182,7 @@ function bindIv() {
   const db = $("[data-ivdebrief]"); if (db) { db.onmousedown = e => e.preventDefault(); db.onclick = () => { ivSaveFields(iv); const D = iv.dDraft || {};
     iv.debrief = { r: D.r, q: (D.q || "").trim(), land: (D.land || "").trim(), fix: (D.fix || "").trim(), d: today() }; delete iv.dDraft;
     (D.q || "").split(/\n/).map(x => x.trim()).filter(x => x.length > 8).slice(0, 8).forEach(q => { S.storyQs = S.storyQs || []; if (!S.storyQs.some(x => x.q === q)) S.storyQs.push({ u: uid(), q, at: Date.now(), mt: Date.now() }); });
-    if (iv.debrief.fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: iv.debrief.fix, about: "Interview · " + iv.company, qid: null }); }
+    if (iv.debrief.fix) addLesson({ note: iv.debrief.fix, about: "Interview · " + iv.company, qid: null });
     S.reps.push({ u: uid(), d: today(), g: "mock", live: true, o: "", note: iv.debrief.fix, at: Date.now() });
     S.history.push({ d: today(), type: "rep", id: "e19", what: "Interview debrief · " + iv.company, xp: 15, kind: "real", at: Date.now(), u: uid() }); S.xp = deriveXP();
     iv.mt = Date.now(); ivPanel = null; save(); syncSoon(); toast("Saved. Their questions are in your bank."); go("today"); }; }

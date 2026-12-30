@@ -149,12 +149,16 @@ function bindPmBank() {
   $$("[data-pmv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.pmv.split(":").map(Number); const f = $("#pmfix"); if (f) S.livePm.fix = f.value; S.livePm.v[i] = n; save(); render(); });
   const pf = $("#pmfix"); if (pf) pf.oninput = () => { S.livePm.fix = pf.value; save(); };
   const ps = $("[data-pmsave]"); if (ps) { ps.onmousedown = e => e.preventDefault(); ps.onclick = () => { const L = S.livePm, q = PMQ_ALL.find(x => x.id === L.id), avg = Math.round(L.v.reduce((a, b) => a + b, 0) / 4 * 10) / 10, fix = (($("#pmfix") || {}).value || L.fix || "").trim() || null;
-    S.history.push({ d: today(), type: "case", id: "q15", cid: "pmq:" + q.id, arch: q.arch, mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix, xp: 25, kind: "practice", at: Date.now(), u: uid() });
+    const entry = { d: today(), type: "case", id: "q15", cid: "pmq:" + q.id, arch: q.arch, mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix, xp: 25, kind: "practice", at: Date.now() };
+    const same = S.history.find(h => h.cid === entry.cid && h.mode === "live" && h.d === today()); if (same) Object.assign(same, entry); else S.history.push(Object.assign(entry, { u: uid() }));
     S.livePm = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Logged."); render(); }; }
   const pk = $("[data-pmskip]"); if (pk) pk.onclick = () => { S.livePm = null; save(); render(); };
 }
 // A story form left open (say, while practising live in Claude) comes back if iOS closed the app meanwhile.
 let draftChecked = false; // restored once, the first time the story screen opens after the app starts
+// Adds a lesson unless the same note is already there.
+function addLesson(l) { const k = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); S.lessons = S.lessons || [];
+  if (S.lessons.some(x => !x.gone && k(x.note) === k(l.note))) return; S.lessons.push(Object.assign({ u: uid(), d: today(), at: Date.now(), mt: Date.now() }, l)); }
 const BQ_ALL = BQ.flatMap(([th, qs]) => qs.map(([id, q, hint, L]) => ({ id, q, hint, L, th })));
 const myQs = () => (S.storyQs || []).filter(x => !x.gone).map(x => ({ id: x.u, q: x.q, hint: "", th: "Your questions", mine: true }));
 const allQs = () => BQ_ALL.concat(myQs());
@@ -281,7 +285,7 @@ function bindStoryBank() {
     const pick = sh(cov).slice(0, 3).concat(sh(un).slice(0, 1)); const more = sh(rest.filter(x => !pick.includes(x))).slice(0, 4 - pick.length);
     openStoryLive(["bq24"].concat(pick.concat(more).map(x => x.id))); render(); };
   const lb = $("[data-lsback]"); if (lb) lb.onclick = () => { const L = S.liveStory, fix = ($("#lsFix").value || "").trim(), q = qById(L.ids[0]);
-    if (fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: fix, about: L.ids.length > 1 ? "Mock interview" : q.q, qid: L.ids.length > 1 ? null : q.id }); }
+    if (fix) addLesson({ note: fix, about: L.ids.length > 1 ? "Mock interview" : q.q, qid: L.ids.length > 1 ? null : q.id });
     S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: fix, at: Date.now() });
     S.history.push({ d: today(), type: "rep", id: "c1", what: "Live story practice", xp: 20, kind: "practice", at: Date.now(), u: uid() }); S.xp = deriveXP();
     L.ids.forEach(id => storiesFor(id).forEach(s => { s.pAt = Date.now(); s.mt = Date.now(); }));

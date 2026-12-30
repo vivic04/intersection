@@ -121,7 +121,7 @@ function pastFeedback(arch) {
   const lives = hs.filter(h => h.mode === "live" && h.scores).slice(-5);
   if (lives.length) { const names = ["Structure", "Asking for data", "Analysis and maths", "Recommendation"], av = names.map((_, i) => lives.reduce((a, h) => a + (h.scores[i] || 0), 0) / lives.length), lo = av.indexOf(Math.min(...av));
     if (av[lo] < 4) out.push(`In live rounds my weakest area is ${names[lo]} (about ${Math.round(av[lo] * 10) / 10}/5).`); }
-  hs.filter(h => h.fix).slice(-3).forEach(h => out.push(`A past interviewer told me to fix: ${h.fix}`));
+  [...new Set(hs.filter(h => h.fix).map(h => h.fix.trim()))].slice(-3).forEach(f => out.push(`A past interviewer told me to fix: ${f}`));
   const pcts = same.filter(h => h.pct != null && h.mode !== "live").map(h => h.pct);
   return { lines: out, n: same.length, avg: pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null,
     one: fm.length ? `Last time on this type you left out ${fm[0][0].toLowerCase()}.` : same.flatMap(h => h.miss || []).length ? `Last time on this type: ${lc1(same.flatMap(h => h.miss || []).slice(-1)[0].q)}` : "" };
@@ -304,7 +304,9 @@ function bindCase(long) {
   const cf = $("#clfix"); if (cf) cf.oninput = () => { S.liveCase.fix = cf.value; save(); };
   $$("[data-clv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.clv.split(":").map(Number); S.liveCase.v[i] = n; save(); render(); });
   const cls = $("[data-clsave]"); if (cls) cls.onclick = () => { const L = S.liveCase, avg = Math.round(L.v.reduce((a, b) => a + b, 0) / 4 * 10) / 10, cc = L.cid === "pmloop" ? null : caseData(L.cid);
-    S.history.push({ d: today(), type: "case", id: cc ? cc.moves.find(T) || "q15" : "e13", cid: L.cid, arch: cc ? cc.arch || null : "pmloop", mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix: (L.fix || "").trim() || null, xp: 25, kind: "practice", at: Date.now(), u: uid() });
+    const entry = { d: today(), type: "case", id: cc ? cc.moves.find(T) || "q15" : "e13", cid: L.cid, arch: cc ? cc.arch || null : "pmloop", mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix: (L.fix || "").trim() || null, xp: 25, kind: "practice", at: Date.now() };
+    const same = S.history.find(h => h.type === "case" && h.mode === "live" && h.cid === L.cid && h.d === today()); // logged twice today: update, don't add
+    if (same) Object.assign(same, entry); else S.history.push(Object.assign(entry, { u: uid() }));
     // The case you played live is finished: clear it so it doesn't come back as a fresh case, and go back to Today.
     if (S.caseRun && S.caseRun.cid === L.cid) S.caseRun = null;
     S.liveCase = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Case done, played live."); go("today"); };
