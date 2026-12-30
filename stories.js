@@ -139,6 +139,8 @@ function bindPmBank() {
     S.livePm = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Logged."); render(); }; }
   const pk = $("[data-pmskip]"); if (pk) pk.onclick = () => { S.livePm = null; save(); render(); };
 }
+// A story form left open (say, while practising live in Claude) comes back if iOS closed the app meanwhile.
+setTimeout(() => { try { if (S.storyDraft && !storyEdit) storyEdit = S.storyDraft; } catch (e) {} }, 0);
 const BQ_ALL = BQ.flatMap(([th, qs]) => qs.map(([id, q, hint, L]) => ({ id, q, hint, L, th })));
 const myQs = () => (S.storyQs || []).filter(x => !x.gone).map(x => ({ id: x.u, q: x.q, hint: "", th: "Your questions", mine: true }));
 const allQs = () => BQ_ALL.concat(myQs());
@@ -211,7 +213,10 @@ function storyBankView() {
   </section>`;
   const seg = `<div class="seg2" role="group" aria-label="Question type"><button class="${bankTab === "beh" ? "on" : ""}" data-bank="beh">Behavioural</button><button class="${bankTab === "pm" ? "on" : ""}" data-bank="pm">Product</button></div>`;
   if (bankTab === "pm") return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${seg}${pmBankHtml()}`;
-  return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${seg}
+  const used = new Set(storiesLive().map(s => s.from).filter(Boolean)), harvest = (S.history || []).filter(h => h.type === "move" && h.r === "used" && h.note && h.note.length > 25 && !used.has(h.u) && !(S.harvestSkip || []).includes(h.u)).slice(-2).reverse();
+  const harvestHtml = harvest.length ? `<section class="panel"><h3>From your real life</h3><p class="small muted">Moves you used and wrote down. Each could become an interview story.</p>
+    ${harvest.map(h => `<div class="noterow"><p>${esc(h.note)}</p><small>${fmtDay(h.d)} · ${esc(T(h.id) ? T(h.id).t : "")}</small> <button class="link small" data-harvest="${h.u}">Make it a story</button> <button class="link small" data-harvestno="${h.u}">Not a story</button></div>`).join("")}</section>` : "";
+  return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${seg}${harvestHtml}
   <p class="small muted">Your interview answers, three lines each. Tap a question to write one, practise when your plan asks for a story, and run through them before a mock.</p>
   ${liveStoryBackHtml()}
   ${practice || (covered ? `<button class="btn go wide" data-pracnext>Practise one</button>` : "")}
@@ -229,20 +234,29 @@ function bindStoryBank() {
   const nw = $("[data-stnew]"); if (nw) nw.onclick = () => openForm({ t: "", b: ["", "", ""], g: "", qs: [] });
   $$("[data-stq]").forEach(b => b.onclick = e => { e.preventDefault(); const id = b.dataset.stq; storyEdit.t = $("#stT").value; storyEdit.b = [0, 1, 2].map(i => $("#st" + i).value);
     storyEdit.qs = storyEdit.qs.includes(id) ? storyEdit.qs.filter(x => x !== id) : storyEdit.qs.concat(id); render(); const d = $(".stalso"); if (d) d.open = true; });
+  const keepDraft = () => { if (!storyEdit || !$("#stT")) return; storyEdit.t = $("#stT").value; storyEdit.b = [0, 1, 2].map(i => ($("#st" + i) || {}).value || ""); S.storyDraft = storyEdit; save(); };
+  ["#stT", "#st0", "#st1", "#st2"].forEach(sel => { const el = $(sel); if (el) el.oninput = keepDraft; });
+  $$("[data-qlivebtn]").forEach(a => { const o = a.onclick; a.onclick = e => { keepDraft(); return o && o.call(a, e); }; });
   const sv = $("[data-stsave]"); if (sv) sv.onclick = () => {
     const t = $("#stT").value.trim(); if (!t) return toast("Give it a name first");
     const v = { t, b: [0, 1, 2].map(i => $("#st" + i).value.trim()), g: storyEdit.g || "", qs: storyEdit.qs || [], mt: Date.now() }, s = storyEdit.u && S.stories.find(x => x.u === storyEdit.u);
+    if (storyEdit.from) v.from = storyEdit.from;
     if (s) Object.assign(s, v); else S.stories.push(Object.assign({ u: uid(), told: 0, at: Date.now() }, v));
-    storyEdit = null; save(); syncSoon(); render(); toast("Story saved");
+    storyEdit = null; S.storyDraft = null; save(); syncSoon(); render(); toast("Story saved");
   };
+  const scn = $("[data-stcancel]"); if (scn) scn.onclick = () => { storyEdit = null; S.storyDraft = null; save(); render(); };
+  $$("[data-harvest]").forEach(b => b.onclick = () => { const h = S.history.find(x => x.u === b.dataset.harvest); openForm({ t: "", b: ["", "", h.note], g: "", qs: [], from: h.u }); });
+  $$("[data-harvestno]").forEach(b => b.onclick = () => { S.harvestSkip = (S.harvestSkip || []).concat(b.dataset.harvestno); save(); render(); });
   $$("[data-stopen]").forEach(b => b.onclick = () => { storyOpen = storyOpen === b.dataset.stopen ? null : b.dataset.stopen; render(); });
   $$("[data-bqg]").forEach(d => d.ontoggle = () => { bankOpen[d.dataset.bqg] = d.open; });
   const qa = $("[data-qadd]"); if (qa) qa.onclick = () => { qAdd = true; render(); setTimeout(() => { const i = $("#qNew"); if (i) i.focus(); }, 50); };
   const qi = $("#qNew"); if (qi) { qi.oninput = () => { qDraft = qi.value; }; qi.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addQ(); } }; }
   const qs = $("[data-qsave]"); if (qs) { qs.onmousedown = e => e.preventDefault(); qs.onpointerdown = e => { if (e.pointerType === "mouse") e.preventDefault(); }; qs.onclick = () => addQ(); }
   function addQ() { const q = (qDraft || ($("#qNew") || {}).value || "").trim(); if (!q) return toast("Type the question first"); qDraft = ""; S.storyQs = S.storyQs || []; S.storyQs.push({ u: uid(), q, at: Date.now(), mt: Date.now() }); qAdd = false; bankOpen["Your questions"] = true; save(); syncSoon(); render(); toast("Question added"); };
+  // Spaced: the question whose story you practised longest ago comes up first (ties broken at random).
   $$("[data-pracnext]").forEach(b => b.onclick = () => { const cov = allQs().filter(x => storiesFor(x.id).length), pool = cov.length ? cov : allQs(), cur = prac && prac.id;
-    const opts = pool.filter(x => x.id !== cur); const pick = (opts.length ? opts : pool)[Math.floor(Math.random() * (opts.length || pool.length))]; prac = { id: pick.id, show: false }; render(); scrollTo(0, 0); });
+    const opts = pool.filter(x => x.id !== cur), list = opts.length ? opts : pool, age = x => { const s = storiesFor(x.id)[0]; return s ? (s.pAt || 0) : 0; };
+    const pick = list.slice().sort((a, b) => age(a) - age(b) || Math.random() - 0.5)[0]; prac = { id: pick.id, show: false }; render(); scrollTo(0, 0); });
   const ps = $("[data-pracshow]"); if (ps) ps.onclick = () => { if (Rec.on) finishRecording(); prac.show = true; render(); };
   $$("[data-qlive]").forEach(b => b.onclick = e => { e.preventDefault(); openStoryLive(b.dataset.qlive.split(",")); render(); });
   $$("[data-qlivebtn]").forEach(a => a.onclick = () => openStoryLive(a.dataset.qlivebtn.split(","), a));
@@ -254,6 +268,8 @@ function bindStoryBank() {
   const lb = $("[data-lsback]"); if (lb) lb.onclick = () => { const L = S.liveStory, fix = ($("#lsFix").value || "").trim(), q = qById(L.ids[0]);
     if (fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: fix, about: L.ids.length > 1 ? "Mock interview" : q.q, qid: L.ids.length > 1 ? null : q.id }); }
     S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: fix, at: Date.now() });
+    S.history.push({ d: today(), type: "rep", id: "c1", what: "Live story practice", xp: 20, kind: "practice", at: Date.now(), u: uid() }); S.xp = deriveXP();
+    L.ids.forEach(id => storiesFor(id).forEach(s => { s.pAt = Date.now(); s.mt = Date.now(); }));
     S.liveStory = null; save(); syncSoon(); render(); toast(fix ? "Saved to Lessons. It'll come up next time" : "Counted in your plan"); };
   const lk = $("[data-lsskip]"); if (lk) lk.onclick = () => { S.liveStory = null; save(); render(); };
 }

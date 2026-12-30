@@ -173,6 +173,7 @@ function todayView() {
 function go(v) { view = v; if (v === "take") takeDraft = null; if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
 function bindDay() {
   bindPet(); bindRecheck(); bindVacation();
+  $$("[data-ivhub]").forEach(b => b.onclick = () => { ivHubU = b.dataset.ivhub; ivPanel = null; go("iv"); });
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   $$("[data-mood]").forEach(b => b.onclick = () => { const i = +b.dataset.mood; petSpin++; setDay(today(), { m: dayOf(today()).m === i ? null : i, mAt: Date.now() }); const y = scrollY; render(); scrollTo(0, y); });
   const r = $("[data-rest]"); if (r) r.onclick = () => { setDay(today(), { rest: true, mAt: Date.now() }); render(); toast("Good call."); };
@@ -423,7 +424,8 @@ function bindLibTabs() {
   };
   const dl = $("[data-stdel]"); if (dl) dl.onclick = () => { const s = S.stories.find(x => x.u === storyEdit.u); s.gone = true; s.mt = Date.now(); storyEdit = null; save(); syncSoon(); render(); undoToast("Story deleted", () => { s.gone = false; s.mt = Date.now(); save(); syncSoon(); render(); }); };
   // Telling a story also counts toward this month's plan.
-  $$("[data-told]").forEach(b => b.onclick = () => { const s = S.stories.find(x => x.u === b.dataset.told); s.told = (s.told || 0) + 1; s.mt = Date.now(); S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: "", at: Date.now() }); save(); syncSoon(); render(); toast("Counted in your plan"); });
+  $$("[data-told]").forEach(b => b.onclick = () => { const s = S.stories.find(x => x.u === b.dataset.told); s.told = (s.told || 0) + 1; s.pAt = Date.now(); s.mt = Date.now();
+    S.history.push({ d: today(), type: "rep", id: "c1", what: "Told a story out loud", xp: 10, kind: "practice", at: Date.now(), u: uid() }); S.xp = deriveXP(); S.reps.push({ u: uid(), d: today(), g: "story", live: false, o: "", note: "", at: Date.now() }); save(); syncSoon(); render(); toast("Counted in your plan"); });
   if (libTab === "stories") bindStoryBank();
 }
 

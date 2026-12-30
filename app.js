@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "57";
+const APP_VERSION = "58";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -650,7 +650,9 @@ async function aiText(prompt, maxTokens = 500) {
   else text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
   return text.trim();
 }
-async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+async function copyText(t) { // the clipboard API can refuse in an installed app; fall back to a hidden selection
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    try { const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e2) { return false; } } }
 
 /* ============ Daily notification ============ */
 // The phone subscribes to push; the subscription + chosen time go into the private gist.
@@ -1206,7 +1208,7 @@ function progressView() {
     if (!recent.length) return "";
     return `<section class="panel recentpanel"><div class="row2"><h3>Recent plays</h3><span class="small muted">Tap Remove to undo a mistake</span></div><div>${recent.map(h => {
       const k = playKey(h), sk = isTest(h.id) ? [h.id[2]] : T(h.id) ? [T(h.id).sk] : CH(h.id) ? CH(h.id).sk : ["q"];
-      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "case" ? (h.mode === "math" ? "Case math · " + h.pct / 20 + "/5" : h.mode === "live" ? (/^pmq:/.test(h.cid || "") ? "PM question · " + ((typeof PMQ_ALL !== "undefined" && PMQ_ALL.find(x => "pmq:" + x.id === h.cid)) || { q: "" }).q.slice(0, 48) : "Live case · " + ((caseData(h.cid) || {}).title || "PM loop")) + " · " + h.avg + "/5" : "Case · " + ((caseData(h.cid) || {}).title || "") + " · " + h.pct + "%") : h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
+      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "rep" && h.what ? h.what : h.type === "case" ? (h.mode === "math" ? "Case math · " + h.pct / 20 + "/5" : h.mode === "live" ? (/^pmq:/.test(h.cid || "") ? "PM question · " + ((typeof PMQ_ALL !== "undefined" && PMQ_ALL.find(x => "pmq:" + x.id === h.cid)) || { q: "" }).q.slice(0, 48) : "Live case · " + ((caseData(h.cid) || {}).title || "PM loop")) + " · " + h.avg + "/5" : "Case · " + ((caseData(h.cid) || {}).title || "") + " · " + h.pct + "%") : h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
         ${confirmKey === k ? `<span class="btnrow" style="flex-wrap:nowrap;gap:6px"><button class="link small" style="color:var(--bad)" data-rmyes="${esc(k)}">Remove</button><button class="link small" data-rmno>Keep</button></span>` : `<button class="link small" data-rm="${esc(k)}">Remove</button>`}</div>`; }).join("")}</div>
       ${S.history.length > 8 ? `<button class="link small" data-recentall>${recentAll ? "Show fewer" : "Show more"}</button>` : ""}</section>`;
   })()}
@@ -1564,7 +1566,7 @@ function gradeStep() {
     html += `<h2>How did it go?</h2>
       ${Rec.url ? `<audio controls src="${Rec.url}"></audio>` : ""}
       ${m ? `<div class="metrics"><div class="metric"><b class="mono">${fmtTime(sess.secs)}</b><span>Length</span></div><div class="metric"><b class="mono">${m.wpm}</b><span>Words/min</span></div><div class="metric"><b class="mono" style="color:${m.fillers > 3 ? "var(--bad)" : "var(--good)"}">${m.fillers}</b><span>Fillers</span></div>${(() => { const d = deliveryStats(sess.transcript, sess.secs); return `<div class="metric"><b class="mono" style="color:${d.i >= d.we || d.i + d.we < 3 ? "var(--good)" : "var(--e)"}">${d.i}:${d.we}</b><span>I : we</span></div>`; })()}</div>
-      <p class="small muted">${esc(deliveryVerdict(deliveryStats(sess.transcript, sess.secs)))}</p>` : ""}
+      <p class="small muted">${esc(deliveryVerdict(deliveryStats(sess.transcript, sess.secs), false))}</p>` : ""}
       <label class="small muted" for="ans">${sess.transcript ? "Transcript (fix any mistakes before grading)" : "Type or dictate what you said, so it can be graded"}</label>
       <textarea id="ans" style="min-height:110px">${esc(sess.transcript || sess.draft)}</textarea>`;
   } else {

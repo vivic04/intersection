@@ -15,24 +15,31 @@ const IV_STEPS = [
   ["day", 0, "Interview day", "A one-minute glance. Then go."],
 ];
 const ivLive = () => (S.interviews || []).filter(x => !x.gone);
-// The interview that's live right now: within 7 days, or just happened and not debriefed (up to 4 days after).
-function ivActive(d = today()) {
-  return ivLive().filter(x => !x.debrief && x.date && dayGap(d, x.date) <= 7 && dayGap(x.date, d) <= 4).sort((a, b) => a.date < b.date ? -1 : 1)[0] || null;
+// Interviews that are live right now: within 7 days, or already happened and waiting for a debrief (that stays
+// until you do it or skip it). Several can overlap; each gets its own row.
+const ivActives = (d = today()) => ivLive().filter(x => !x.debrief && x.date && dayGap(d, x.date) <= 7).sort((a, b) => a.date < b.date ? -1 : 1);
+function ivActive(d = today()) { return ivActives(d)[0] || null; }
+// Steps fit the round: a recruiter screen skips the story map and the second mock. Booked late, only the
+// essentials stay (research, why, one mock, the day itself).
+function ivSteps(iv) {
+  let keep = /screen/i.test(iv.round || "") ? ["research", "why", "mock1", "run", "day"] : IV_STEPS.map(s => s[0]);
+  if (iv.at && iv.date && dayGap(new Date(iv.at).toISOString().slice(0, 10), iv.date) < 3) keep = keep.filter(k => ["research", "why", "mock1", "day"].includes(k));
+  return IV_STEPS.filter(s => keep.includes(s[0]));
 }
 const ivDaysLeft = (iv, d = today()) => dayGap(d, iv.date);
 const ivAwaitingDebrief = (iv, d = today()) => d > iv.date;
 function ivStepToday(iv, d = today()) {
   if (ivAwaitingDebrief(iv, d)) return null;
   const left = ivDaysLeft(iv, d), done = iv.done || {};
-  return IV_STEPS.find(([k, at]) => !done[k] && at >= left && (k !== "day" || left === 0)) || null;
+  return ivSteps(iv).find(([k, at]) => !done[k] && at >= left && (k !== "day" || left === 0)) || null;
 }
 const ivDoneToday = (iv, d = today()) => Object.values(iv.done || {}).includes(d);
 const ivRowLabel = iv => { const st = ivStepToday(iv); return ivAwaitingDebrief(iv) ? "Debrief: how did it go?" : st ? st[2] : "Prep done for today"; };
-function ivTodayRow() {
-  const iv = ivActive(); if (!iv) return "";
+function ivTodayRow() { return ivActives().slice(0, 3).map(ivRowFor).join(""); }
+function ivRowFor(iv) {
   const left = ivDaysLeft(iv), st = ivStepToday(iv), deb = ivAwaitingDebrief(iv);
   const when = deb ? "After" : left === 0 ? "Today" : left === 1 ? "Tomorrow" : left + " days";
-  return `<button class="ivrow" data-go="iv"><span class="ivd"><b>${deb ? "✓" : left}</b><small>${deb ? "done" : left === 1 ? "day" : left === 0 ? "today" : "days"}</small></span>
+  return `<button class="ivrow" data-ivhub="${iv.u}"><span class="ivd"><b>${deb ? "✓" : left}</b><small>${deb ? "done" : left === 1 ? "day" : left === 0 ? "today" : "days"}</small></span>
     <span class="ivt"><b>${esc(iv.company)} · ${esc(iv.round || "interview")}</b><small>${esc(when === "After" ? "Debrief while it's fresh" : (st ? "Today: " + lc1(st[2]) : "Prep done for today"))}</small></span><span class="go">${deb ? "2 min" : st ? "Go" : "✓"}</span></button>`;
 }
 let ivDraft = null, ivEdit = null;
@@ -53,7 +60,7 @@ function ivPlanHtml() {
       return `<div class="ivline"><button class="ivopen" data-ivopen="${x.u}"><b>${esc(x.company)}</b><small>${esc(x.round || "")}${x.date ? " · " + fmtDay(x.date) : ""}</small></button><span class="small ${l != null && l <= 7 ? "ivsoon" : "muted"}">${l == null ? "" : l < 0 ? "debrief" : l === 0 ? "today" : l + "d"}</span><button class="link small" data-ivedit="${x.u}">Edit</button></div>`; }).join("")
       : D ? "" : `<p class="small muted">Add a real interview and Today turns into a 7-day prep plan for it. Until then, you're on general prep.</p>`}
     ${form}
-    ${past.length ? `<p class="small muted" style="margin-top:8px">Done: ${past.map(x => `${esc(x.company)} ${x.debrief.r}/5`).join(" · ")}</p>` : ""}</section>`;
+    ${past.length ? `<div style="margin-top:8px">${past.map(x => `<div class="ivline"><span class="ivopen"><b>${esc(x.company)}</b><small>${x.debrief.r ? x.debrief.r + "/5 · " : ""}${esc(x.debrief.out || "Waiting to hear")}</small></span>${x.debrief.skipped ? "" : `<button class="link small" data-ivout="${x.u}">Update result</button>`}</div>`).join("")}</div>` : ""}</section>`;
 }
 // The prompts
 function ivContext(iv) {
@@ -109,7 +116,8 @@ function ivView() {
   const L = S.liveIv && S.liveIv.u === iv.u && Date.now() - S.liveIv.at < 3 * 864e5 ? S.liveIv : null;
   const back = L ? `<section class="panel clive"><b>Back from the mock?</b><input type="text" id="ivFix" placeholder="The one thing to fix it named (optional)">
     <div class="btnrow"><button class="btn k" data-ivback>Save</button><button class="link" data-ivbackskip>Skip</button></div></section>` : "";
-  const bar = `<div class="ivsteps">${IV_STEPS.map(([k, , t]) => `<button class="${done[k] ? "on" : st && st[0] === k ? "cur" : ""}" data-ivpanel="${k}"><i></i><span>${esc(t.split(" ")[0] === "Map" ? "Stories" : t.split(" ").slice(0, 2).join(" ").replace("Research the", "Research").replace("Why this", "Why"))}</span></button>`).join("")}</div>`;
+  const steps = ivSteps(iv);
+  const bar = `<div class="ivsteps" style="grid-template-columns:repeat(${steps.length},minmax(0,1fr))">${steps.map(([k, , t]) => `<button class="${done[k] ? "on" : st && st[0] === k ? "cur" : ""}" data-ivpanel="${k}"><i></i><span>${esc(t.split(" ")[0] === "Map" ? "Stories" : t.split(" ").slice(0, 2).join(" ").replace("Research the", "Research").replace("Why this", "Why"))}</span></button>`).join("")}</div>`;
   const vals = iv.values || [], map = iv.storyMap || {}, stories = storiesLive();
   const P = {
     research: `<p class="small muted">Send the brief, read it, then paste their values back here.</p>
@@ -131,7 +139,7 @@ function ivView() {
       <div class="field"><label for="ivQ">What did they ask? One per line</label><textarea id="ivQ">${esc((iv.dDraft || {}).q || "")}</textarea></div>
       <div class="field"><label for="ivLand">What landed?</label><input type="text" id="ivLand" value="${esc((iv.dDraft || {}).land || "")}"></div>
       <div class="field"><label for="ivFixD">One thing to fix</label><input type="text" id="ivFixD" value="${esc((iv.dDraft || {}).fix || "")}"></div>
-      <button class="btn go wide" data-ivdebrief ${(iv.dDraft || {}).r ? "" : "disabled"}>Save debrief</button>`,
+      <button class="btn go wide" data-ivdebrief ${(iv.dDraft || {}).r ? "" : "disabled"}>Save debrief</button><button class="link small" data-ivdskip>Skip the debrief</button>`,
   };
   const title = panel === "debrief" ? "How did it go?" : (IV_STEPS.find(s => s[0] === panel) || [, , "Prep"])[2];
   const sub = panel === "debrief" ? "" : (IV_STEPS.find(s => s[0] === panel) || [, , , ""])[3];
@@ -166,7 +174,9 @@ function bindIv() {
     if (fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: fix, about: "Interview · " + iv.company, qid: null }); }
     if (/^mock/.test(L.what)) { iv.done = iv.done || {}; iv.done[L.what] = iv.done[L.what] || today(); }
     S.reps.push({ u: uid(), d: today(), g: "mock", live: false, o: "", note: fix, at: Date.now() });
+    S.history.push({ d: today(), type: "rep", id: "c1", what: "Interview mock · " + iv.company, xp: 25, kind: "practice", at: Date.now(), u: uid() }); S.xp = deriveXP();
     S.liveIv = null; iv.mt = Date.now(); save(); syncSoon(); render(); toast(fix ? "Saved. The next mock checks it" : "Logged"); }; }
+  const dk = $("[data-ivdskip]"); if (dk) dk.onclick = () => { iv.debrief = { skipped: true, d: today() }; iv.mt = Date.now(); ivPanel = null; save(); syncSoon(); go("today"); };
   const bs = $("[data-ivbackskip]"); if (bs) bs.onclick = () => { S.liveIv = null; save(); render(); };
   $$("[data-ivr]").forEach(b => b.onclick = () => { ivSaveFields(iv); iv.dDraft = Object.assign(iv.dDraft || {}, { r: +b.dataset.ivr }); save(); render(); });
   const db = $("[data-ivdebrief]"); if (db) { db.onmousedown = e => e.preventDefault(); db.onclick = () => { ivSaveFields(iv); const D = iv.dDraft || {};
@@ -174,10 +184,14 @@ function bindIv() {
     (D.q || "").split(/\n/).map(x => x.trim()).filter(x => x.length > 8).slice(0, 8).forEach(q => { S.storyQs = S.storyQs || []; if (!S.storyQs.some(x => x.q === q)) S.storyQs.push({ u: uid(), q, at: Date.now(), mt: Date.now() }); });
     if (iv.debrief.fix) { S.lessons = S.lessons || []; S.lessons.push({ u: uid(), d: today(), at: Date.now(), mt: Date.now(), note: iv.debrief.fix, about: "Interview · " + iv.company, qid: null }); }
     S.reps.push({ u: uid(), d: today(), g: "mock", live: true, o: "", note: iv.debrief.fix, at: Date.now() });
+    S.history.push({ d: today(), type: "rep", id: "e19", what: "Interview debrief · " + iv.company, xp: 15, kind: "real", at: Date.now(), u: uid() }); S.xp = deriveXP();
     iv.mt = Date.now(); ivPanel = null; save(); syncSoon(); toast("Saved. Their questions are in your bank."); go("today"); }; }
 }
 function bindIvPlan() {
   const keep = () => { if (!ivDraft) return; ivDraft.company = $("#ivCo").value; ivDraft.role = $("#ivRole").value; ivDraft.date = $("#ivDate").value; ivDraft.posting = $("#ivPost").value; };
+  // The real result, once you hear back: so you can see whether prep is working.
+  $$("[data-ivout]").forEach(b => b.onclick = () => { const x = ivLive().find(y => y.u === b.dataset.ivout), O = ["Waiting to hear", "Next round", "Offer", "No"], i = O.indexOf(x.debrief.out || O[0]);
+    x.debrief.out = O[(i + 1) % O.length]; x.mt = Date.now(); save(); syncSoon(); render(); toast(x.company + ": " + x.debrief.out); });
   const nw = $("[data-ivnew]"); if (nw) nw.onclick = () => { ivDraft = { round: "Hiring manager" }; render(); };
   $$("[data-ivedit]").forEach(b => b.onclick = () => { const x = ivLive().find(y => y.u === b.dataset.ivedit); ivDraft = Object.assign({}, x); render(); });
   $$("[data-ivopen]").forEach(b => b.onclick = () => { ivHubU = b.dataset.ivopen; ivPanel = null; go("iv"); });
