@@ -42,7 +42,103 @@ const BQ = [
     ["bq20", "A time you put the user or customer first.", "What you learned from them and what you changed."],
     ["bq23", "A time you used AI or new tech to solve a problem.", "Why that tool, how you checked it worked, the result."],
   ]],
+  ["Closing", [
+    ["bq26", "Why should we hire you?", "The problem they need solved, your proof you've solved it, why you over the next person.", ["The problem they need solved", "Your proof", "Why you, not the next person"]],
+    ["bq27", "What are your salary expectations?", "A researched range, anchored at the top, open on the full package. Never a single low number.", ["Your researched range", "Anchor it to the role's scope", "Open to the whole package"]],
+    ["bq28", "Do you have any questions for us?", "Always yes. Three sharp ones, about the work, not perks.", ["The hardest problem in this role", "How success is measured", "The team or the interviewer"]],
+    ["bq29", "Where do you see yourself in three years?", "Ambitious, but tied to this role and this company.", ["Skills you'll have built", "The scope you want", "How this role gets you there"]],
+  ]],
 ];
+// Product questions, practised live like interview cases. Each uses one of the case types, so live scores and
+// "fix this" notes land in the same history your cases use, and both feed each other's prompts.
+const PMQ = [
+  ["Product sense", [
+    ["pq1", "Design a product that helps first-time investors get started.", "design"],
+    ["pq2", "Pick an app you use every day. How would you improve it?", "design"],
+    ["pq3", "Design a feature that helps people stick to a budget.", "design"],
+    ["pq4", "Build an AI assistant for small-business owners. What do you build first?", "newproduct"],
+    ["pq5", "How would you make a banking app more useful for students?", "design"],
+    ["pq6", "Design a product for people new to Canada.", "design"],
+  ]],
+  ["Metrics and execution", [
+    ["pq7", "Daily active users dropped 15% this week. Walk me through it.", "metricdrop"],
+    ["pq8", "Pick the success metric for a new savings goals feature.", "northstar"],
+    ["pq9", "An A/B test shows +2% sign-ups but −1% retention. Do you ship?", "experiment"],
+    ["pq10", "Launch is in two weeks and a key feature is behind. What do you do?", "mvp"],
+    ["pq11", "How would you know whether an AI chatbot is actually working?", "evals"],
+    ["pq12", "Engineering, design and sales all want different things next quarter. How do you prioritise?", "backlog"],
+  ]],
+  ["Strategy", [
+    ["pq13", "Should a big bank build its own AI assistant or partner with someone?", "buildbuy"],
+    ["pq14", "A rival launches for free a feature you charge for. How do you respond?", "competition"],
+    ["pq15", "Should we expand our product to the US?", "entry"],
+    ["pq16", "How would you price a new AI feature?", "pricing"],
+    ["pq17", "How would you grow this product's revenue 30% in two years?", "growth"],
+    ["pq18", "Our biggest customer wants a custom feature. Do we build it?", "request"],
+  ]],
+  ["Estimation", [
+    ["pq19", "How many credit cards are there in Canada?", "sizing"],
+    ["pq20", "Estimate the market for EV chargers in Toronto condos.", "sizing"],
+    ["pq21", "How many coffees does a busy downtown café sell in a day?", "sizing"],
+    ["pq22", "What would it cost to run an AI chatbot for a million customers a month?", "sizing"],
+  ]],
+];
+const PMQ_ALL = PMQ.flatMap(([th, qs]) => qs.map(([id, q, arch]) => ({ id, q, arch, th })));
+const pmqLast = id => casesRun().filter(h => h.cid === "pmq:" + id && h.mode === "live").slice(-1)[0];
+let bankTab = "beh", pmOpen = null, pmBankOpen = {};
+function pmPrompt(q) {
+  const f = FRAMES[q.arch];
+  return `You're interviewing me for an AI product manager role. This is a product interview. I'm an analyst in AI strategy and operations at a large bank's AI centre of excellence.
+
+Ask me: "${q.q}"
+
+How to run it:
+- Let me ask clarifying questions first and answer them briefly and realistically. If I don't ask any, note it.
+- Let me drive. Don't give me a structure. If I ask for data, make up realistic numbers and show them as a small table.
+${q.arch === "sizing" ? "- Make me say every assumption and do the maths out loud. Check my arithmetic.\n" : ""}- Push back once on my reasoning, like a real interviewer.
+- Keep your turns short. No hints or feedback until the end.
+${f ? `\nA strong answer covers (keep this to yourself): ${f.good.join("; ")}.` : ""}
+${feedbackBlock(q.arch)}
+At the end, ask for a 30-second summary of my recommendation. Then score me 1–5 on Structure, Asking the right questions, Insight and analysis, and Communication. Put the scores on one line like "Scores: 4 3 4 3", say what landed, name the one thing to fix, and show what a strong answer would have covered.`;
+}
+function pmBankHtml() {
+  const done = PMQ_ALL.filter(x => pmqLast(x.id)).length, L = S.livePm, lq = L && PMQ_ALL.find(x => x.id === L.id);
+  const back = lq && Date.now() - L.at < 3 * 864e5 ? `<section class="panel clive"><b>Back from the live round? Log the scores</b><span class="small muted">${esc(lq.q)}</span>
+    ${["Structure", "Questions", "Insight", "Communication"].map((k, i) => `<div class="clrow"><span>${k}</span><div>${[1, 2, 3, 4, 5].map(n => `<button class="${(L.v || [])[i] === n ? "on" : ""}" data-pmv="${i}:${n}">${n}</button>`).join("")}</div></div>`).join("")}
+    <input type="text" id="pmfix" placeholder="The one thing to fix it named (optional)" value="${esc(L.fix || "")}">
+    <div class="btnrow"><button class="btn k" data-pmsave ${(L.v || []).filter(Boolean).length < 4 ? "disabled" : ""}>Save</button><button class="link" data-pmskip>Didn't finish it</button></div></section>` : "";
+  return `${back}<button class="btn go wide" data-pmmock>PM mock · 3 questions, live</button>
+  <section class="panel"><h3>Product questions</h3><div class="cbar2"><i style="width:${Math.round(done / PMQ_ALL.length * 100)}%"></i></div><p class="small muted">${done} of ${PMQ_ALL.length} practised live. Scores feed the same history as your cases.</p>
+  ${PMQ.map(([th]) => { const qs = PMQ_ALL.filter(x => x.th === th), n = qs.filter(x => pmqLast(x.id)).length;
+    return `<details class="bqg" ${pmBankOpen[th] ? "open" : ""} data-pmg="${esc(th)}"><summary><span>${esc(th)}</span><small class="${n === qs.length ? "ok" : ""}">${n}/${qs.length}</small></summary>
+    ${qs.map(x => { const h = pmqLast(x.id), op = pmOpen === x.id, f = FRAMES[x.arch], pf = pastFeedback(x.arch);
+      return `<div class="bqline"><button class="bqrow" data-pmopen="${x.id}"><span>${esc(x.q)}</span><small class="${h ? "ok" : ""}">${h ? h.avg + "/5 last" : "Try"}</small></button><button class="bqlive" data-pmlive="${x.id}" aria-label="Practise live">▶</button></div>
+      ${op ? `<div class="pmd"><b class="small">A strong answer covers</b><ol class="stl small">${(f ? f.good : []).map(g => `<li>${esc(g)}</li>`).join("")}</ol>${pf.one ? `<p class="small cwatch">↺ ${esc(pf.one)}</p>` : ""}${h && h.fix ? `<p class="small cwatch">Last time: ${esc(h.fix)}</p>` : ""}
+        <a class="btn go wide" href="#" target="_blank" rel="noopener" data-pmlivebtn="${x.id}" style="text-align:center;text-decoration:none">Practise live with an interviewer</a></div>` : ""}`; }).join("")}</details>`; }).join("")}
+  </section>`;
+}
+function openPmLive(ids, el) {
+  const GA = GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude, qs = ids.map(id => PMQ_ALL.find(x => x.id === id));
+  const p = qs.length === 1 ? pmPrompt(qs[0]) : pmPrompt(qs[0]).replace(`Ask me: "${qs[0].q}"`, `Ask me these ${qs.length} questions one at a time, giving each about 10 minutes:\n${qs.map((q, i) => `${i + 1}. ${q.q}`).join("\n")}`).replace("score me 1–5", "for each question, score me 1–5");
+  S.livePm = { id: qs[0].id, ids, at: Date.now(), v: [] }; save();
+  copyText(p).then(() => toast(GA.paste ? "Copied. Paste it into " + GA.name + "." : "Opening " + GA.name + "…"));
+  if (el && el.tagName === "A") el.href = GA.url(p); else window.open(GA.url(p), "_blank");
+}
+function bindPmBank() {
+  $$("[data-pmopen]").forEach(b => b.onclick = () => { pmOpen = pmOpen === b.dataset.pmopen ? null : b.dataset.pmopen; render(); });
+  $$("[data-pmg]").forEach(d => d.ontoggle = () => { pmBankOpen[d.dataset.pmg] = d.open; });
+  $$("[data-pmlive]").forEach(b => b.onclick = e => { e.preventDefault(); openPmLive([b.dataset.pmlive]); render(); });
+  $$("[data-pmlivebtn]").forEach(a => a.onclick = () => openPmLive([a.dataset.pmlivebtn], a));
+  const mk = $("[data-pmmock]"); if (mk) mk.onclick = () => { // one from three different themes, weakest types first
+    const pick = PMQ.map(([th]) => PMQ_ALL.filter(x => x.th === th)).map(qs => qs.slice().sort((a, b) => (pmqLast(a.id) ? 1 : 0) - (pmqLast(b.id) ? 1 : 0) || Math.random() - 0.5)[0]).sort(() => Math.random() - 0.5).slice(0, 3);
+    openPmLive(pick.map(x => x.id)); render(); };
+  $$("[data-pmv]").forEach(b => b.onclick = () => { const [i, n] = b.dataset.pmv.split(":").map(Number); const f = $("#pmfix"); if (f) S.livePm.fix = f.value; S.livePm.v[i] = n; save(); render(); });
+  const pf = $("#pmfix"); if (pf) pf.oninput = () => { S.livePm.fix = pf.value; save(); };
+  const ps = $("[data-pmsave]"); if (ps) { ps.onmousedown = e => e.preventDefault(); ps.onclick = () => { const L = S.livePm, q = PMQ_ALL.find(x => x.id === L.id), avg = Math.round(L.v.reduce((a, b) => a + b, 0) / 4 * 10) / 10, fix = (($("#pmfix") || {}).value || L.fix || "").trim() || null;
+    S.history.push({ d: today(), type: "case", id: "q15", cid: "pmq:" + q.id, arch: q.arch, mode: "live", pct: Math.round(avg * 20), avg, scores: L.v, fix, xp: 25, kind: "practice", at: Date.now(), u: uid() });
+    S.livePm = null; S.xp = deriveXP(); save(); syncSoon(); toast("+25 xp. Logged."); render(); }; }
+  const pk = $("[data-pmskip]"); if (pk) pk.onclick = () => { S.livePm = null; save(); render(); };
+}
 const BQ_ALL = BQ.flatMap(([th, qs]) => qs.map(([id, q, hint, L]) => ({ id, q, hint, L, th })));
 const myQs = () => (S.storyQs || []).filter(x => !x.gone).map(x => ({ id: x.u, q: x.q, hint: "", th: "Your questions", mine: true }));
 const allQs = () => BQ_ALL.concat(myQs());
@@ -92,12 +188,12 @@ function storyFormHtml(E) {
 }
 function storyBankView() {
   const E = storyEdit, list = storiesLive(), all = allQs(), covered = all.filter(x => storiesFor(x.id).length).length, base = BQ_ALL.filter(x => storiesFor(x.id).length).length;
-  if (E) return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}${storyFormHtml(E)}`;
+  if (E) return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${storyFormHtml(E)}`;
   const pr = prac && qById(prac.id), ps = pr && storiesFor(pr.id)[0];
   const practice = pr ? `<section class="panel prac"><small class="ststat">Say it out loud first</small><h2>${esc(pr.q)}</h2>
       ${prac.show && ps ? `<p class="small muted">${esc(ps.t)}</p><ol class="stl">${ps.b.map(b => `<li>${esc(b || "…")}</li>`).join("")}</ol>
         <div class="btnrow"><button class="btn soft" data-told="${ps.u}">I told it out loud</button><button class="btn ghost" data-pracnext>Another</button></div>${liveBtn([pr.id], "Practise it live with follow-ups")}`
-      : ps ? `<div class="btnrow"><button class="btn go" data-pracshow>Show my story</button><button class="btn ghost" data-pracnext>Skip</button></div>`
+      : ps ? `${recorderHtml("Tap and say it, then compare")}${prac.said ? `<p class="small muted">“${esc(prac.said.length > 160 ? prac.said.slice(0, 158) + "…" : prac.said)}”</p>` : ""}${deliveryStripHtml()}<div class="btnrow"><button class="btn go" data-pracshow>Show my story</button><button class="btn ghost" data-pracnext>Skip</button></div>`
       : `<p class="small muted">No story for this one yet.</p><div class="btnrow"><button class="btn go" data-qopen="${esc(pr.id)}">Write it</button><button class="btn ghost" data-pracnext>Another</button></div>`}</section>` : "";
   const mine = list.length ? `<section class="panel"><h3>Your stories · ${list.length}</h3>${list.map(s => { const full = s.b.filter(Boolean).length === 3, op = storyOpen === s.u;
       return `<div class="strow"><button class="strowh" data-stopen="${s.u}"><span>${esc(s.t)}</span><small class="ststat ${full ? "ok" : ""}">${!full ? "No ending yet" : s.told ? `Told ${s.told}×` : "Ready"}</small></button>
@@ -113,7 +209,9 @@ function storyBankView() {
       <button class="link small" data-qlive="${esc(qs.map(x => x.id).join(","))}">Mock this theme live (${qs.length} questions)</button></details>`; }).join("")}
     ${qAdd ? `<div class="btnrow" style="margin-top:10px"><input type="text" id="qNew" enterkeyhint="done" value="${esc(qDraft)}" placeholder="Tell me about a time you…" style="flex:1 1 200px"><button class="btn soft" data-qsave>Add</button></div>` : `<button class="link" data-qadd>Add your own question</button>`}
   </section>`;
-  return `<header><div class="sub">Library</div><h1>Stories you can tell</h1></header>${libTabs()}
+  const seg = `<div class="seg2" role="group" aria-label="Question type"><button class="${bankTab === "beh" ? "on" : ""}" data-bank="beh">Behavioural</button><button class="${bankTab === "pm" ? "on" : ""}" data-bank="pm">Product</button></div>`;
+  if (bankTab === "pm") return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${seg}${pmBankHtml()}`;
+  return `<header><div class="sub">Library</div><h1>Interview questions</h1></header>${libTabs()}${seg}
   <p class="small muted">Your interview answers, three lines each. Tap a question to write one, practise when your plan asks for a story, and run through them before a mock.</p>
   ${liveStoryBackHtml()}
   ${practice || (covered ? `<button class="btn go wide" data-pracnext>Practise one</button>` : "")}
@@ -121,6 +219,9 @@ function storyBankView() {
   ${mine}${bank}<button class="btn ghost wide" data-stnew>Write a story without a question</button>`;
 }
 function bindStoryBank() {
+  $$("[data-bank]").forEach(b => b.onclick = () => { bankTab = b.dataset.bank; storyEdit = null; render(); });
+  if (bankTab === "pm") { bindPmBank(); return; }
+  if (typeof bindCaseRec === "function") bindCaseRec();
   const openForm = e => { storyEdit = e; libTab = "stories"; render(); scrollTo(0, 0); };
   $$("[data-qopen]").forEach(b => b.onclick = () => { const id = b.dataset.qopen, st = storiesFor(id)[0];
     openForm(st ? { u: st.u, t: st.t, b: st.b.slice(), g: st.g, qs: (st.qs || []).slice(), qid: id } : { t: "", b: ["", "", ""], g: "", qs: [id], qid: id }); });
@@ -142,7 +243,7 @@ function bindStoryBank() {
   function addQ() { const q = (qDraft || ($("#qNew") || {}).value || "").trim(); if (!q) return toast("Type the question first"); qDraft = ""; S.storyQs = S.storyQs || []; S.storyQs.push({ u: uid(), q, at: Date.now(), mt: Date.now() }); qAdd = false; bankOpen["Your questions"] = true; save(); syncSoon(); render(); toast("Question added"); };
   $$("[data-pracnext]").forEach(b => b.onclick = () => { const cov = allQs().filter(x => storiesFor(x.id).length), pool = cov.length ? cov : allQs(), cur = prac && prac.id;
     const opts = pool.filter(x => x.id !== cur); const pick = (opts.length ? opts : pool)[Math.floor(Math.random() * (opts.length || pool.length))]; prac = { id: pick.id, show: false }; render(); scrollTo(0, 0); });
-  const ps = $("[data-pracshow]"); if (ps) ps.onclick = () => { prac.show = true; render(); };
+  const ps = $("[data-pracshow]"); if (ps) ps.onclick = () => { if (Rec.on) finishRecording(); prac.show = true; render(); };
   $$("[data-qlive]").forEach(b => b.onclick = e => { e.preventDefault(); openStoryLive(b.dataset.qlive.split(",")); render(); });
   $$("[data-qlivebtn]").forEach(a => a.onclick = () => openStoryLive(a.dataset.qlivebtn.split(","), a));
   const mk = $("[data-qmock]"); if (mk) mk.onclick = () => { // the opener, then four more: favour ones you've prepared, plus one you haven't

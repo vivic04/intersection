@@ -202,6 +202,7 @@ function planView() {
     return `<div class="goal ${got >= tot ? "done" : ""}"><div class="row2"><span><b>${got >= tot ? "✓ " : ""}${esc(REP[x].many[0].toUpperCase() + REP[x].many.slice(1))}</b> <span class="mono muted small">${got}/${tot}</span></span><button class="link small" data-rep="${x}">Log one</button></div>
       <div class="bar" style="--k:var(--accent)"><span style="width:${got / tot * 100}%"></span></div>${repOpen === x ? repForm(x) : ""}${got >= tot || x === g ? "" : guideHtml(x, "r")}</div>`; };
   return `<header><div class="sub">Your plan</div><h1>Plan</h1></header>
+  ${ivActive() || ivDraft ? ivPlanHtml() : ""}
   <section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>This week's one thing</span></div>
     <h2>${g ? esc(doText(g)) : "Done for this week."}</h2>
     <p class="small" style="opacity:.85">${g ? esc(howText(g)) : "Anything else you do is a bonus."}</p>
@@ -214,11 +215,12 @@ function planView() {
     <p class="small muted">${repsOf().filter(r => r.live).length} in practice, ${moveLogs().filter(h => h.r === "used").length} in real life.</p></section>
   <section class="panel"><h3>The road</h3><div>${PLAN.map(x => { const cur = x.id === p.id, past = x.e < p.s;
     return `<div class="road ${cur ? "cur" : past ? "past" : ""}"><i></i><span><b>${esc(x.t)}</b><small>${fmtDay(x.s)} to ${fmtDay(x.e)}${x.note ? " · " + esc(x.note) : ""}</small></span>${cur || past ? `<span class="mono small">${phasePct(x)}%</span>` : ""}</div>${cur || past ? "" : `<details class="guide roadd" data-guide="p${x.id}" ${guideOpen["p" + x.id] ? "open" : ""}><summary>What's in it</summary><div><ul>${Object.keys(x.goals).map(k => `<li><b>${x.goals[k]} ${esc(x.goals[k] === 1 ? REP[k].one.toLowerCase() : REP[k].many)}.</b> ${k === "mock" ? "One every two weeks, to stay warm." : esc(GUIDE[k].rounds.map(r => r.t).join(", ")) + "."}</li>`).join("")}</ul></div></details>`}`; }).join("")}</div></section>
+  ${ivActive() || ivDraft ? "" : ivPlanHtml()}
   ${repsOf().length ? `<section class="panel"><h3>Recent reps</h3><div>${repsOf().slice().sort((a, b) => b.at - a.at).slice(0, 5).map(r => `<div class="noterow row2"><span class="small">${fmtDay(r.d)} · ${esc(REP[r.g] ? REP[r.g].one : r.g)}</span><button class="link small" data-reprm="${esc(r.u)}">Remove</button></div>`).join("")}</div></section>` : ""}`;
 }
 function openRep(g) { repOpen = g; repDraft = { live: !!REP[g].live, o: "", note: "" }; render(); const el = $(".repform"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }
 function bindPlan() {
-  bindGuide();
+  bindGuide(); bindIvPlan();
   const keepNote = () => { const n = $("#repNote"); if (n && repDraft) repDraft.note = n.value; };
   const redraw = () => { keepNote(); const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-rep]").forEach(b => b.onclick = () => openRep(b.dataset.rep));

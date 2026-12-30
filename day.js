@@ -1,7 +1,7 @@
 /* ============ The daily loop (v43) ============ */
 // Morning play, a one-minute take, one move for real at midday, a ten-second check-in at night, a letter on Sunday.
 // Everything here is ADDED to the saved state (S.days, S.takes, S.stories, S.letters). Nothing older is rewritten.
-const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo", "wrap", "case", "wcase", "cmath"];
+const FULLSCREEN = ["take", "midday", "night", "letter", "judge", "redo", "wrap", "case", "wcase", "cmath", "iv"];
 const SKW = { q: "Questions", c: "Communication", e: "Execution", n: "Negotiation", s: "Sales", v: "Have a View" };
 
 /* ---- The avatar: six petals, one per skill. A petal sprouts when you start a skill, grows as you learn it, and flowers when you've mastered it. ---- */
@@ -160,7 +160,8 @@ function todayView() {
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
   ${wrapStrip()}${replayStrip()}${redoStrip()}${vac ? "" : surpriseStrip() + surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
-    ${vac ? "" : row("case", "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
+    ${ivTodayRow()}
+    ${vac || ivActive() ? "" : row("case", "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
     ${isWeekend() && !vac ? row("wcase", "Weekend", "30-minute case, if you like", longDoneThisWeekend(), "30 min") : ""}
     ${vac ? "" : row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${vac ? "" : row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
@@ -377,7 +378,7 @@ function bindYou() {
 /* ---- Library: skills, stories you can tell, lessons from real life ---- */
 let libTab = "skills", storyEdit = null;
 const storiesLive = () => (S.stories || []).filter(s => !s.gone).sort((a, b) => (b.at || 0) - (a.at || 0));
-const libTabs = () => `<div class="moods" role="group" aria-label="Library">${[["skills", "Skills"], ["map", "Map"], ["stories", "Stories"], ["lessons", "Lessons"]].map(([k, l]) => `<button data-libtab="${k}" class="${libTab === k ? "on" : ""}" aria-pressed="${libTab === k}">${l}</button>`).join("")}</div>`;
+const libTabs = () => `<div class="moods" role="group" aria-label="Library">${[["skills", "Skills"], ["map", "Map"], ["stories", "Interview"], ["lessons", "Lessons"]].map(([k, l]) => `<button data-libtab="${k}" class="${libTab === k ? "on" : ""}" aria-pressed="${libTab === k}">${l}</button>`).join("")}</div>`;
 // The map: every situation, the move for it, and how close you are to owning it. Search it like a cheat sheet.
 function mapView() {
   return `<header><div class="sub">Library</div><h1>What to use when</h1></header>${libTabs()}${momentMap()}
@@ -435,7 +436,7 @@ function mergeDay(M, L, R) {
     for (const k of ["n", "tags", "nAt"]) if (an[k] !== undefined) o[k] = an[k];
     M.days[d] = o;
   }
-  for (const f of ["takes", "stories", "lessons", "storyQs"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
+  for (const f of ["takes", "stories", "lessons", "storyQs", "interviews"]) { const m = new Map((L[f] || []).map(x => [x.u, x])); for (const x of R[f] || []) { const o = m.get(x.u); if (!o || (x.mt || 0) > (o.mt || 0)) m.set(x.u, x); } M[f] = [...m.values()].sort((a, b) => (a.at || 0) - (b.at || 0)); }
   M.letters = Object.assign({}, L.letters || {}); for (const [k, x] of Object.entries(R.letters || {})) if (!M.letters[k] || (x.at || 0) > (M.letters[k].at || 0)) M.letters[k] = x;
 }
 /* ---- Backup health: say so when GitHub stops accepting the key ---- */

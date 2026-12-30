@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "56";
+const APP_VERSION = "57";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -516,6 +516,8 @@ async function startRec() {
 function finishRecording() {
   clearTimeout(Rec.cap);
   const text = stopRec();
+  if (typeof recordDelivery === "function") recordDelivery(text, Rec.secs);
+  if (view === "library" && typeof prac !== "undefined" && prac) { if (text) prac.said = ((prac.said || "") + " " + text).trim(); render(); return; }
   if (view === "case" || view === "wcase") { if (S.caseRun && text) S.caseRun.say = ((S.caseRun.say || "").trim() + " " + text).trim(); save(); render(); return; }
   if (sess) {
     const st = curStep();
@@ -914,6 +916,7 @@ function renderInner() {
   else if (view === "take") app.innerHTML = takeView();
   else if (view === "case" || view === "wcase") app.innerHTML = caseView(view === "wcase");
   else if (view === "cmath") app.innerHTML = cmathView();
+  else if (view === "iv") app.innerHTML = ivView();
   else if (view === "midday") app.innerHTML = middayView();
   else if (view === "night") app.innerHTML = nightView();
   else if (view === "letter") app.innerHTML = letterView();
@@ -1153,7 +1156,7 @@ function progressView() {
   let heat = ""; for (let i = 83; i >= 0; i--) { const k = addDays(today(), -i), n = S.log[k] || 0; heat += `<i class="${n > 1 ? "l2" : n ? "l1" : ""} ${i === 0 ? "t" : ""}" title="${k}"></i>`; }
   const left = Math.max(0, QUEUE.length - S.pos);
   const eta = pathEta(left);
-  return youTop() + `<details class="youmore" ${youMore ? "open" : ""}><summary>All your stats</summary><div>
+  return youTop() + (typeof deliveryCardHtml === "function" ? deliveryCardHtml() : "") + `<details class="youmore" ${youMore ? "open" : ""}><summary>All your stats</summary><div>
   <section class="panel map">${rings(150, true)}
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="eyebrow">Intersection level</span><span class="big mono">L${minL}</span>
     <p class="small muted">Your level is your weakest skill's level. The circles fill in as each one grows.</p></div></section>
@@ -1203,7 +1206,7 @@ function progressView() {
     if (!recent.length) return "";
     return `<section class="panel recentpanel"><div class="row2"><h3>Recent plays</h3><span class="small muted">Tap Remove to undo a mistake</span></div><div>${recent.map(h => {
       const k = playKey(h), sk = isTest(h.id) ? [h.id[2]] : T(h.id) ? [T(h.id).sk] : CH(h.id) ? CH(h.id).sk : ["q"];
-      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "case" ? (h.mode === "math" ? "Case math · " + h.pct / 20 + "/5" : h.mode === "live" ? "Live case · " + ((caseData(h.cid) || {}).title || "PM loop") + " · " + h.avg + "/5" : "Case · " + ((caseData(h.cid) || {}).title || "") + " · " + h.pct + "%") : h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
+      return `<div class="logrow" style="--k:var(--${sk[0]})"><span class="box">${h.score != null && h.score > 0 ? h.score : "✓"}</span><span><span>${esc(h.type === "case" ? (h.mode === "math" ? "Case math · " + h.pct / 20 + "/5" : h.mode === "live" ? (/^pmq:/.test(h.cid || "") ? "PM question · " + ((typeof PMQ_ALL !== "undefined" && PMQ_ALL.find(x => "pmq:" + x.id === h.cid)) || { q: "" }).q.slice(0, 48) : "Live case · " + ((caseData(h.cid) || {}).title || "PM loop")) + " · " + h.avg + "/5" : "Case · " + ((caseData(h.cid) || {}).title || "") + " · " + h.pct + "%") : h.type === "replay" && !T(h.id) ? "Replay · " + (h.k || "moment") : (h.type === "move" ? "Real world · " : h.type === "surprise" ? "Surprise · " : h.type === "replay" ? "Replay · " : "") + (isTest(h.id) ? (TEST(h.id) ? TEST(h.id).t : "Checkpoint") + (h.pass ? " · passed" : " · not yet") : itemTitle({ type: T(h.id) ? "learn" : "challenge", id: h.id })))}</span><small>${new Date(h.d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.score != null && h.score > 0 ? h.score + "/5" : "no score"} · +${h.xp || 0} xp</small></span>
         ${confirmKey === k ? `<span class="btnrow" style="flex-wrap:nowrap;gap:6px"><button class="link small" style="color:var(--bad)" data-rmyes="${esc(k)}">Remove</button><button class="link small" data-rmno>Keep</button></span>` : `<button class="link small" data-rm="${esc(k)}">Remove</button>`}</div>`; }).join("")}</div>
       ${S.history.length > 8 ? `<button class="link small" data-recentall>${recentAll ? "Show fewer" : "Show more"}</button>` : ""}</section>`;
   })()}
@@ -1386,7 +1389,7 @@ function recorderHtml(hint) {
       <span class="small muted" id="recHint">${Rec.on ? "Recording… tap to stop" : esc(hint)}</span>
     </div>
     <div class="transcript" id="liveText" ${Rec.on ? "" : "hidden"}></div>
-    <button class="btn wide" id="stopRec" style="background:var(--rec);color:#fff" ${Rec.on ? "" : "hidden"}>■ Stop recording</button>`;
+    <button class="btn wide" id="stopRec" style="background:var(--rec);color:#fff" ${Rec.on ? "" : "hidden"}>■ Stop recording</button>${typeof deliveryStripHtml === "function" && view !== "library" && !(view === "session" && sess && ["record", "grade"].includes(curStep())) ? deliveryStripHtml() : ""}`;
 }
 // Live roleplay: the AI plays the other person, answers only what's asked, then grades strictly.
 function roleplayPrompt(item, invent) {
@@ -1560,8 +1563,8 @@ function gradeStep() {
   if (spoken && sess.gradedBy !== "live") {
     html += `<h2>How did it go?</h2>
       ${Rec.url ? `<audio controls src="${Rec.url}"></audio>` : ""}
-      ${m ? `<div class="metrics"><div class="metric"><b class="mono">${fmtTime(sess.secs)}</b><span>Length</span></div><div class="metric"><b class="mono">${m.wpm}</b><span>Words/min</span></div><div class="metric"><b class="mono" style="color:${m.fillers > 3 ? "var(--bad)" : "var(--good)"}">${m.fillers}</b><span>Fillers</span></div></div>
-      <p class="small muted">${m.wpm > 175 ? "A bit fast. Aim for 130–160 words a minute and use pauses." : m.wpm && m.wpm < 110 ? "On the slow side; tighten it up." : "Good pace."} ${m.fillers > 3 ? "Swap fillers for short pauses." : ""}</p>` : ""}
+      ${m ? `<div class="metrics"><div class="metric"><b class="mono">${fmtTime(sess.secs)}</b><span>Length</span></div><div class="metric"><b class="mono">${m.wpm}</b><span>Words/min</span></div><div class="metric"><b class="mono" style="color:${m.fillers > 3 ? "var(--bad)" : "var(--good)"}">${m.fillers}</b><span>Fillers</span></div>${(() => { const d = deliveryStats(sess.transcript, sess.secs); return `<div class="metric"><b class="mono" style="color:${d.i >= d.we || d.i + d.we < 3 ? "var(--good)" : "var(--e)"}">${d.i}:${d.we}</b><span>I : we</span></div>`; })()}</div>
+      <p class="small muted">${esc(deliveryVerdict(deliveryStats(sess.transcript, sess.secs)))}</p>` : ""}
       <label class="small muted" for="ans">${sess.transcript ? "Transcript (fix any mistakes before grading)" : "Type or dictate what you said, so it can be graded"}</label>
       <textarea id="ans" style="min-height:110px">${esc(sess.transcript || sess.draft)}</textarea>`;
   } else {
@@ -1650,6 +1653,7 @@ function bind() {
   if (view === "take") bindTake();
   if (view === "case" || view === "wcase") bindCase(view === "wcase");
   if (view === "cmath") bindCmath();
+  if (view === "iv") bindIv();
   if (view === "midday") bindMidday();
   if (view === "night") bindNight();
   if (view === "letter") bindLetter();

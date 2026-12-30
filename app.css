@@ -121,7 +121,7 @@ textarea{min-height:150px;resize:vertical}
 @keyframes pulse{50%{box-shadow:0 0 0 16px color-mix(in srgb,var(--rec) 10%,transparent)}}
 .timer{font-family:var(--mono);font-size:1.4rem}
 .transcript{width:100%;min-height:90px;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:12px;color:var(--muted);font-size:.95rem}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
 .metric{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
 .metric b{display:block;font-family:var(--display);font-size:1.3rem}
 .metric span{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
@@ -752,3 +752,32 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .prac h2{margin:4px 0 8px}
 .bqline{display:flex;align-items:stretch;gap:6px}.bqline .bqrow{flex:1;min-width:0}
 .bqlive{flex:none;width:38px;border:1px solid var(--line);background:var(--surface);color:var(--k,var(--q));border-radius:10px;font-size:.8rem;margin-bottom:4px;cursor:pointer}
+/* v57: interview prep, product questions, delivery */
+.seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg2 button{border:0;background:transparent;color:var(--muted);border-radius:10px;padding:10px;font:inherit;font-weight:600}
+.seg2 button.on{background:var(--line);color:var(--ink,inherit);font-weight:700}
+.pmd{padding:6px 0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.dlv{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.dlvg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.dlvg span{display:flex;flex-direction:column;gap:2px;padding:8px 2px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.dlvg b{font-size:1.05rem}.dlvg small{font-size:.7rem;color:var(--muted)}
+.dlvbars{display:flex;align-items:flex-end;gap:5px;height:54px;margin:10px 0 6px}.dlvbars i{flex:1;background:var(--line);border-radius:4px}
+.ivrow{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:12px;margin:4px 0 6px;border-radius:16px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface));cursor:pointer}
+.ivd{flex:none;width:44px;height:44px;border-radius:12px;background:var(--accent);color:#0d1320;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ivd b{font-size:1.15rem}.ivd small{font-size:.62rem;font-weight:700}
+.ivt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ivt b{overflow-wrap:anywhere}.ivt small{color:var(--muted);font-size:.82rem}
+.ivrow .go{font-weight:700;font-size:.85rem;color:var(--accent)}
+.ivline{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.ivline:first-of-type{border-top:none}
+.ivopen{all:unset;flex:1;min-width:0;display:flex;flex-direction:column;cursor:pointer}.ivopen small{color:var(--muted);font-size:.8rem}
+.ivsoon{color:var(--e);font-weight:700}
+.ivform{display:flex;flex-direction:column;gap:10px;margin-top:8px}.ivform textarea{min-height:70px}
+.ivv h1 small{display:block;font-size:.9rem;color:var(--muted);font-weight:600;margin-top:4px}
+.ivsteps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ivsteps button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.ivsteps i{width:100%;height:6px;border-radius:3px;background:var(--line)}.ivsteps span{font-size:.62rem;color:var(--muted);line-height:1.15}
+.ivsteps .on i{background:var(--good)}.ivsteps .cur i{background:var(--accent)}.ivsteps .cur span{color:inherit;font-weight:700}
+.ivquick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ivquick a,.ivquick button{all:unset;box-sizing:border-box;text-align:center;border:1px solid var(--line);border-radius:12px;padding:12px 6px;font-weight:600;font-size:.9rem;cursor:pointer;color:inherit}
+.ivrate{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ivrate button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}
+.ivrate button.on{background:var(--accent);color:#0d1320;border-color:var(--accent)}
