@@ -296,12 +296,13 @@ const TAGS = ["Quiet day", "Saw friends", "Family", "Gym", "Presented", "Built s
 let nightDraft = null;
 function nightView() {
   const d = nightDay(), x = dayOf(d);
-  if (!nightDraft) nightDraft = { n: x.n || 0, tags: (x.tags || []).slice() };
+  if (!nightDraft) nightDraft = { n: x.n || 0, tags: (x.tags || []).slice(), note: x.note || "", open: !!x.note };
   const D = nightDraft, mv = loggedToday(), needMove = d === today() && S.move && !(mv && mv.r);
   const next = !D.n ? "Pick a number and I'll plan around it." : D.n <= 2 ? "Thanks for telling me. Tomorrow starts light." : D.n === 3 ? "Your usual five minutes." : "Sleep well and pick Sharp. I've got a hard one for you.";
   return `${closeBar()}<header class="dayhead"><div><div class="sub">${d === today() ? "Tonight" : "Yesterday"}</div><h1>How was today?</h1></div>${pet(D.n ? ["low", "soft", "ok", "good", "sharp"][D.n - 1] : "good", 92, true)}</header>
   <div><div class="nights" role="group" aria-label="How was today, 1 to 5">${[1, 2, 3, 4, 5].map(i => `<button data-n="${i}" aria-pressed="${D.n === i}" class="${D.n === i ? "on" : ""}" style="height:${64 + (i - 1) * 19}px">${i}</button>`).join("")}</div><div class="row2 muted small" style="margin-top:8px"><span>Rough</span><span>Great</span></div></div>
-  <div><b>What was in it?</b><div class="rpchips">${TAGS.map((t, i) => `<button data-tag="${i}" aria-pressed="${D.tags.includes(t)}" class="${D.tags.includes(t) ? "on" : ""}">${t}</button>`).join("")}</div></div>
+  <div><b>What was in it?</b><div class="rpchips">${TAGS.map((t, i) => `<button data-tag="${i}" aria-pressed="${D.tags.includes(t)}" class="${D.tags.includes(t) ? "on" : ""}">${t}</button>`).join("")}${D.open ? "" : `<button class="nnote-btn" data-nnote>💬 Add a note</button>`}</div>
+  ${D.open ? `<div class="nbubble"><textarea id="nnote" rows="3" maxlength="500" placeholder="Anything else about today? What happened, who, how it felt…">${esc(D.note)}</textarea></div>` : ""}</div>
   ${needMove ? `<div><b>Did you use today's move?</b><p class="small muted">${esc(T(S.move.id) ? T(S.move.id).t : "")}</p><div class="rpchips"><button data-mvlog="used">Used it</button><button data-mvlog="missed">Missed the moment</button><button data-mvlog="none">No chance</button></div></div>` : ""}
   <section class="panel"><b>Tomorrow</b><p>${next}</p></section>
   <button class="btn go wide" data-nsave ${D.n ? "" : "disabled"}>Good night</button>`;
@@ -311,8 +312,10 @@ function bindNight() {
   const D = nightDraft, again = () => { const y = scrollY; render(); scrollTo(0, y); };
   $$("[data-n]").forEach(b => b.onclick = () => { D.n = +b.dataset.n; again(); });
   $$("[data-tag]").forEach(b => b.onclick = () => { const t = TAGS[+b.dataset.tag]; D.tags = D.tags.includes(t) ? D.tags.filter(x => x !== t) : D.tags.concat(t); again(); });
+  const nb = $("[data-nnote]"); if (nb) nb.onclick = () => { D.open = true; again(); const t = $("#nnote"); if (t) t.focus(); };
+  const ta = $("#nnote"); if (ta) { const fit = () => { ta.style.height = "auto"; ta.style.height = Math.min(220, ta.scrollHeight) + "px"; }; fit(); ta.oninput = () => { D.note = ta.value; fit(); }; }
   bindMoves();
-  $("[data-nsave]").onclick = () => { setDay(nightDay(), { n: D.n, tags: D.tags, nAt: Date.now() }); go("today"); toast(D.n <= 2 ? "Thanks for telling me. Sleep well." : "Good night."); };
+  $("[data-nsave]").onclick = () => { setDay(nightDay(), { n: D.n, tags: D.tags, note: (D.note || "").trim(), nAt: Date.now() }); go("today"); toast(D.n <= 2 ? "Thanks for telling me. Sleep well." : "Good night."); };
 }
 
 /* ---- Sunday letter ---- */
@@ -339,6 +342,7 @@ function letterView() {
   const L = letterData(), key = addDays(L.ws, 7), box = (t, x) => x ? `<section class="panel"><h3>${t}</h3><p>${esc(x)}</p></section>` : "";
   return `${closeBar()}<header class="dayhead"><div><div class="sub">Sunday letter</div><h1>${L.head}</h1></div>${pet(todayFace(), 84, true)}</header><p class="lead">${esc(L.intro)}</p>
   ${box("What worked", L.good)}${box("What didn't", L.bad)}${box("A call you made", L.call)}
+  ${(() => { const ns = Array.from({ length: 7 }, (_, i) => addDays(L.ws, i)).filter(d => d <= today() && dayOf(d).note); return ns.length ? `<section class="panel"><h3>In your words</h3>${ns.map(d => `<div class="nquote"><span>${new Date(d + "T12:00").toLocaleDateString(undefined, { weekday: "short" })} · ${dayOf(d).n || "–"}/5</span><p>${esc(dayOf(d).note)}</p></div>`).join("")}</section>` : ""; })()}
   <section class="dayhero" style="--k:var(--v)"><div class="dhtop"><i></i><span>One change for next week</span></div><h2>${esc(L.change)}</h2><button class="btn go" data-let="1">Do it</button><button class="link" data-let="0">Leave it</button></section>`;
 }
 function bindLetter() {

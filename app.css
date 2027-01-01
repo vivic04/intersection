@@ -794,3 +794,10 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .mvdice{min-height:40px;min-width:40px;justify-content:center;align-self:center}.mvdo.ideain{animation:ideain .3s ease-out}
 .lsedit textarea{min-height:76px;margin:6px 0}
 .noteacts{display:flex;gap:18px;margin-top:6px}.noteacts .link{padding:6px 0;min-height:32px}
+
+/* night check-in note: a speech bubble under the chips */
+.nnote-btn{border:1px dashed var(--line);background:transparent;color:inherit;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;opacity:.9}
+.nbubble{position:relative;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.nbubble::before{content:"";position:absolute;top:-8px;left:26px;width:14px;height:14px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.nbubble textarea{width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.45;resize:none;outline:none;min-height:66px;display:block}
+.nquote{padding:8px 0;border-top:1px solid var(--line)}.nquote:first-of-type{border-top:0}.nquote span{font-size:12px;opacity:.65}.nquote p{margin:2px 0 0;font-style:italic}
