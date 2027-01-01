@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "68";
+const APP_VERSION = "69";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -233,7 +233,7 @@ function mergeStates(L, R) {
   M.answers = Object.assign({}, R.answers || {}, M.answers || {});
   if (!M.takeCur && R.takeCur && !(M.takes || []).some(t => t.q === R.takeCur.q)) M.takeCur = R.takeCur;
   M.qlv = M.qlv || {}; for (const [k, v] of Object.entries(R.qlv || {})) M.qlv[k] = Math.max(M.qlv[k] || 0, v); // quiz level per technique
-  const mm = new Map(); for (const x of (R.qmiss || []).concat(M.qmiss || [])) { const o = mm.get(x.u); mm.set(x.u, o && o.done ? o : x); } M.qmiss = [...mm.values()];
+  const mm = new Map(); for (const x of (R.qmiss || []).concat(M.qmiss || [])) { const o = mm.get(x.u); mm.set(x.u, !o ? x : (x.mt || 0) !== (o.mt || 0) ? ((x.mt || 0) > (o.mt || 0) ? x : o) : o.done ? o : x); } M.qmiss = [...mm.values()]; // latest change wins, so a reopened miss stays open
   M.wrapsSeen = Object.assign({}, R.wrapsSeen || {}, M.wrapsSeen || {});
   M.qseen = M.qseen || {}; for (const [k, v] of Object.entries(R.qseen || {})) M.qseen[k] = Math.max(M.qseen[k] || 0, v);
   const ms = new Map((M.missions || []).map(m => [m.key, m]));
@@ -776,6 +776,12 @@ function variantScene(item) {
   for (const id of Object.keys(S.learned)) if (!S.mem[id]) S.mem[id] = { m: 40, int: 2, n: 0, due: today() };
 })();
 // v24 repair: skipped drills used to be recorded as 1/5. Recalculate any technique that has one.
+// v69 repair: on Jan 1 2027 Misses redo crashed on each tap but still marked the question fixed. Reopen those, once.
+(function repairRedo() {
+  if (S.fixRedo69) return;
+  (S.qmiss || []).forEach(m => { if (m.done === "2027-01-01") { delete m.done; m.mt = Date.now(); } });
+  S.fixRedo69 = true; save();
+})();
 (function repairSkips() {
   syncPos();
   if (S.fix24) return;

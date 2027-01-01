@@ -491,7 +491,7 @@ function bindRedo() {
   const R = redoS; if (!R) return;
   $$("[data-rdo]").forEach(b => b.onclick = () => {
     const m = (S.qmiss || []).find(x => x.u === R.list[R.i]), q = qFor(T(m.id), m.l, m.turn), i = +b.dataset.rdo, ok = i === q.a;
-    R.pick = i; if (ok) { R.right++; m.done = today(); } else m.d = today(); // a second miss stays on the list for next week
+    R.pick = i; m.mt = Date.now(); if (ok) { R.right++; m.done = today(); } else m.d = today(); // a second miss stays on the list for next week
     qResult(m.id, m.l, ok, true); award(T(m.id).sk, ok ? 5 : 1); save(); syncSoon(); const y = scrollY; render(); scrollTo(0, y);
   });
   const n = $("[data-rdnext]"); if (n) n.onclick = () => { R.i++; R.pick = null; render(); scrollTo(0, 0); };
