@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "67";
+const APP_VERSION = "68";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -1769,7 +1769,7 @@ function bindSettings() {
   $("#resetNo").onclick = () => { $("#resetConfirm").hidden = true; };
   $("#resetYes").onclick = () => { const st = S.settings; S = blank(); S.settings = st; initLedger(); save(); toast("Progress reset"); view = "today"; render(); };
 }
-function award(sks, n) { sess.gained += addXP(sks, n); }
+function award(sks, n) { const g = addXP(sks, n); if (sess) sess.gained += g; return g; } // works outside a play too (Misses redo opens straight from Today)
 function bindSession() {
   const sks = itemSkills(sess.item);
   bindSurprise();
