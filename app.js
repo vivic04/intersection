@@ -11,7 +11,7 @@ const SK = {
 };
 const KEY = "intersection.state.v1";
 const MODEL = "claude-haiku-5-5";
-const APP_VERSION = "69";
+const APP_VERSION = "70";
 const TIER = { 1: "Foundations", 2: "Practitioner", 3: "Advanced" };
 
 /* ============ Curriculum queue ============ */
@@ -591,6 +591,19 @@ const GRADE_APPS = {
   copilot: { name: "Copilot", url: () => "https://copilot.microsoft.com/", paste: true }
 };
 const prov = () => PROVIDERS[S.settings.provider] || PROVIDERS.anthropic;
+// Who graded a score. The app can't see where you pasted, so you say it with one tap; it remembers your last pick.
+const grader = () => S.lastGrader || S.settings.gradeApp || "claude";
+const graderName = k => k === "self" ? "You" : k && k.startsWith("api:") ? ((PROVIDERS[k.slice(4)] || {}).name || "API") + " (in app)" : (GRADE_APPS[k] || {}).name || k;
+function graderPick() {
+  const g = grader(), opts = [...new Set(["claude", "chatgpt", S.settings.gradeApp || "claude", g])].filter(k => GRADE_APPS[k]);
+  return `<div class="grby"><span class="small muted">Graded by</span>${opts.map(k => `<button class="grb ${k === g ? "on" : ""}" data-grby="${k}">${GRADE_APPS[k].name}</button>`).join("")}</div>`;
+}
+// Average score per grader over the last 60 graded plays, shown once two graders each have 3+.
+function graderCardHtml() {
+  const by = {}; (S.history || []).filter(h => h.by && h.score > 0).slice(-60).forEach(h => (by[h.by] = by[h.by] || []).push(h.score));
+  const rows = Object.entries(by).filter(([, v]) => v.length >= 3); if (rows.length < 2) return "";
+  return `<section class="panel"><div class="row2"><h3>Who grades you</h3><span class="small muted">average score</span></div><div class="stats">${rows.map(([k, v]) => `<div class="stat"><b class="mono">${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}</b><span>${esc(graderName(k))} · ${v.length}</span></div>`).join("")}</div></section>`;
+}
 const gradeModel = () => (S.settings.model || "").trim() || prov().model;
 async function aiGrade(item, answer, spoken) {
   const text = await aiText(gradePrompt(item, answer, spoken));
@@ -885,7 +898,7 @@ function finishSession() {
   if (syncPos() > before && !it.redo && !it.mastery) sess.advanced = true;
   if (sess.advanced && focusOn() && S.focus && itemSkills(it).includes(S.focus.sk)) S.focus.n = (S.focus.n || 0) + 1;
   S.log[d] = (S.log[d] || 0) + 1;
-  S.history.push({ d, type: it.type, id: it.id, xp: sess.gained, score: sess.score, kind: sess.kind, adv: !!sess.advanced, at: Date.now(), v: it.v || null, u: Math.random().toString(36).slice(2, 10) });
+  S.history.push({ d, type: it.type, id: it.id, xp: sess.gained, score: sess.score, by: sess.score != null ? (sess.grader || (sess.gradedBy === "self" ? "self" : null)) : null, kind: sess.kind, adv: !!sess.advanced, at: Date.now(), v: it.v || null, u: Math.random().toString(36).slice(2, 10) });
   if (S.history.length > 5000) S.history = S.history.slice(-5000);
   sess.finished = true;
   syncSoon();
@@ -1164,7 +1177,7 @@ function progressView() {
   let heat = ""; for (let i = 83; i >= 0; i--) { const k = addDays(today(), -i), n = S.log[k] || 0; heat += `<i class="${n > 1 ? "l2" : n ? "l1" : ""} ${i === 0 ? "t" : ""}" title="${k}"></i>`; }
   const left = Math.max(0, QUEUE.length - S.pos);
   const eta = pathEta(left);
-  return youTop() + (typeof deliveryCardHtml === "function" ? deliveryCardHtml() : "") + `<details class="youmore" ${youMore ? "open" : ""}><summary>All your stats</summary><div>
+  return youTop() + (typeof deliveryCardHtml === "function" ? deliveryCardHtml() : "") + graderCardHtml() + `<details class="youmore" ${youMore ? "open" : ""}><summary>All your stats</summary><div>
   <section class="panel map">${rings(150, true)}
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="eyebrow">Intersection level</span><span class="big mono">L${minL}</span>
     <p class="small muted">Your level is your weakest skill's level. The circles fill in as each one grows.</p></div></section>
@@ -1542,7 +1555,7 @@ function sceneStep() {
     <div class="livebox">
       <a class="btn ghost wide" id="liveBtn" href="#" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px">💬 Practise live in ${(GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude).name} instead</a>
       <p class="small muted">${(GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude).name} plays the other person, only answers what you ask, then grades you. Come back and tap your score.</p>
-      <div id="liveScore" hidden class="panel"><span class="eyebrow">What score did you get?</span><div class="scores">${[1, 2, 3, 4, 5].map(n => `<button data-livescore="${n}">${n}</button>`).join("")}</div></div>
+      <div id="liveScore" hidden class="panel"><span class="eyebrow">What score did you get?</span>${graderPick()}<div class="scores">${[1, 2, 3, 4, 5].map(n => `<button data-livescore="${n}">${n}</button>`).join("")}</div></div>
     </div>`;
 }
 function recordStep() {
@@ -1589,7 +1602,7 @@ function gradeStep() {
   html += `<div class="btnrow">${hasKey ? `<button class="btn k" id="aiGrade">Grade with AI</button>` : ""}<a class="btn ${hasKey ? "ghost" : "k"}" id="claudeGrade" href="${GA.url("")}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Grade in ${GA.name}</a></div>
     <p class="small muted">Switch grading apps or add an API key in Settings.</p>
     <div id="aiOut"></div>
-    <div id="claudeScore" hidden class="panel"><span class="eyebrow">What score did ${GA.name} give you?</span><div class="scores">${[1, 2, 3, 4, 5].map(n => `<button data-cscore="${n}">${n}</button>`).join("")}</div></div>
+    <div id="claudeScore" hidden class="panel"><span class="eyebrow">What score did you get?</span>${graderPick()}<div class="scores">${[1, 2, 3, 4, 5].map(n => `<button data-cscore="${n}">${n}</button>`).join("")}</div></div>
     <details class="panel"><summary style="font-weight:700;cursor:pointer">Or check yourself</summary>
       ${rub ? `<p class="small muted">Tick what you actually did:</p><div class="rub">${rub.map((r, i) => `<label><input type="checkbox" data-tick="${i}"><span>${esc(r)}</span></label>`).join("")}</div>` : `<p class="small muted">Compare with the model answer, then rate yourself.</p>`}
       ${modelPanel(d, "model")}
@@ -1839,7 +1852,7 @@ function bindSession() {
     ai.disabled = true; $("#aiOut").innerHTML = `<p class="small muted">Grading…</p>`;
     try {
       const r = await aiGrade(sess.item, answer, sess.item.type !== "learn");
-      sess.gradeText = r.text.replace(/^Score:.*\n?/i, "").trim(); sess.score = r.score ?? 3; sess.gradedBy = "ai";
+      sess.gradeText = r.text.replace(/^Score:.*\n?/i, "").trim(); sess.score = r.score ?? 3; sess.gradedBy = "ai"; sess.grader = "api:" + (S.settings.provider || "anthropic");
       award(sks, sess.score * 5); save(); render();
     } catch (e) { ai.disabled = false; $("#aiOut").innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message || "Couldn't reach the grader. Check your connection.")}</p>`; }
   };
@@ -1865,7 +1878,7 @@ function bindSession() {
   };
   $$("[data-livescore]").forEach(b => b.onclick = () => {
     const GA = GRADE_APPS[S.settings.gradeApp] || GRADE_APPS.claude;
-    sess.score = +b.dataset.livescore; sess.gradedBy = "live"; sess.gradeText = "Practised live with " + GA.name + ".";
+    sess.score = +b.dataset.livescore; sess.gradedBy = "live"; sess.grader = grader(); sess.gradeText = "Practised live with " + GA.name + ".";
     award(itemSkills(sess.item), 10 + sess.score * 5);
     sess.step = stepsFor(sess.item).indexOf("grade"); save(); render(); scrollTo(0, 0);
   });
@@ -1879,7 +1892,8 @@ function bindSession() {
     copyText(p).then(ok => toast(ok ? (GA.paste ? "Prompt copied. Paste it into " + GA.name + "." : "Prompt also copied, in case it isn't filled in.") : "Opening " + GA.name + "…"));
     $("#claudeScore").hidden = false; save();
   };
-  $$("[data-cscore]").forEach(b => b.onclick = () => { sess.score = +b.dataset.cscore; sess.gradedBy = "app"; sess.gradeText = ""; award(sks, sess.score * 5); save(); render(); });
+  $$("[data-grby]").forEach(b => b.onclick = () => { S.lastGrader = b.dataset.grby; save(); $$("[data-grby]").forEach(x => x.classList.toggle("on", x === b)); });
+  $$("[data-cscore]").forEach(b => b.onclick = () => { sess.score = +b.dataset.cscore; sess.gradedBy = "app"; sess.grader = grader(); sess.gradeText = ""; award(sks, sess.score * 5); save(); render(); });
   $$("[data-self]").forEach(b => b.onclick = () => { sess.score = +b.dataset.self; sess.gradedBy = "self"; award(sks, sess.score * 4); save(); render(); });
   const sr = $("#selfRub"); if (sr) sr.onclick = () => {
     const ticks = $$("[data-tick]").filter(x => x.checked).length, n = $$("[data-tick]").length;
