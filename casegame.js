@@ -49,7 +49,7 @@ const hasSay = (c, mode) => c.say && c.kind === "play" && mode !== "lite" && mod
 const trackOf = c => c.track || TRACK[c.id] || "product";
 function caseData(cid) {
   const p = (IX.play || []).find(c => c.id === cid);
-  if (p) return Object.assign({ kind: "play", track: TRACK[cid], arch: ARCH[cid] }, p);
+  if (p) return Object.assign({ kind: "play", track: TRACK[cid], arch: ARCH[cid] }, p); // newer cases carry their own track and arch
   const k = (IX.cases || []).find(c => c[0] === cid); if (!k) return null;
   const [id, real, tag, title, setup, q, opts, best, out, lesson, moves] = k;
   return { kind: "quick", id, real: real === "real", tag, title, mins: 3, brief: setup, moves, lesson,
@@ -58,17 +58,22 @@ function caseData(cid) {
 // Today's pick: about 60% product, 40% strategy, alternating rather than in blocks. Basics come first within a
 // track. Every third day, a case you scored under 70% on (10+ days ago) comes back as a rematch.
 function pickCase(long) {
-  const d = today(), last = new Map(); casesRun().forEach(h => { if (h.mode !== "live") last.set(h.cid, h); });
+  // Every round counts as played, live rounds in your AI app included (a live round used to leave the case looking fresh).
+  const d = today(), last = new Map(); casesRun().forEach(h => { if (h.cid) last.set(h.cid, h); });
+  const recentArch = new Set(casesRun().filter(h => h.cid && dayGap(h.d, d) <= 5).map(h => (caseData(h.cid) || {}).arch).filter(Boolean));
   if (caseMode() === "quick" && !long) {
     const ids = IX.cases.map(c => c[0]);
     return ids.sort((a, b) => ((last.has(a) ? -1000 + dayGap(last.get(a).d, d) : 0) + (dayHash(d + a) % 100) / 100) < ((last.has(b) ? -1000 + dayGap(last.get(b).d, d) : 0) + (dayHash(d + b) % 100) / 100) ? 1 : -1)[0];
   }
   const pool = CASE_ORDER.filter(id => { const c = (IX.play || []).find(x => x.id === id); return c && !!c.weekend === !!long; })
     .concat((IX.play || []).filter(c => !!c.weekend === !!long && !CASE_ORDER.includes(c.id)).map(c => c.id));
-  const rematch = pool.filter(id => last.has(id) && last.get(id).pct < 70 && dayGap(last.get(id).d, d) >= 10);
+  // Rematches only for in-app rounds you scored under 70%; a live round already got its feedback in your AI app.
+  const rematch = pool.filter(id => last.has(id) && last.get(id).mode !== "live" && last.get(id).pct < 70 && dayGap(last.get(id).d, d) >= 10);
   if (rematch.length && dayHash("rm" + d) % 3 === 0) return rematch[0];
   const track = long ? null : dayHash("tr" + d) % 5 < 3 ? "product" : "strategy";
-  const fresh = pool.filter(id => !last.has(id)), inTrack = fresh.filter(id => !track || trackOf(caseData(id)) === track);
+  // Fresh cases first, and not the same kind (profit, pricing...) as anything you played in the last 5 days.
+  const byVariety = ids => ids.filter(id => !recentArch.has(caseData(id).arch)).concat(ids.filter(id => recentArch.has(caseData(id).arch)));
+  const fresh = byVariety(pool.filter(id => !last.has(id))), inTrack = fresh.filter(id => !track || trackOf(caseData(id)) === track);
   if (inTrack.length) return inTrack[0];
   if (fresh.length) return fresh[0];
   return pool.slice().sort((a, b) => dayGap(last.get(b).d, d) - dayGap(last.get(a).d, d))[0] || pool[0];
@@ -78,7 +83,7 @@ function caseRun(long) {
   if (r && (!r.picks || !caseData(r.cid))) { S.caseRun = null; return caseRun(long); }
   if (r && !r.shown) r.shown = {};
   if (r && !r.done && !!r.long === !!long && (long || r.d === today())) return r;
-  const cid = pickCase(long), c = caseData(cid), prev = casesRun().filter(h => h.cid === cid && h.mode !== "live").pop();
+  const cid = pickCase(long), c = caseData(cid), prev = casesRun().filter(h => h.cid === cid).pop(); // any earlier round, live included, so a replay is labelled
   return { cid, mode: long ? "long" : c.kind === "quick" ? "quick" : caseMode(), d: today(), long: !!long, i: -1, picks: [], say: "", self: null, frame: null, shown: {}, rematch: !!prev, fresh: true };
 }
 const shuffle = (arr, salt) => arr.map((x, j) => [x, j]).sort((a, b) => dayHash(salt + a[1]) - dayHash(salt + b[1]));
