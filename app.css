@@ -801,3 +801,8 @@ html.kb .tabs{visibility:hidden;pointer-events:none}
 .nbubble::before{content:"";position:absolute;top:-8px;left:26px;width:14px;height:14px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
 .nbubble textarea{width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.45;resize:none;outline:none;min-height:66px;display:block}
 .nquote{padding:8px 0;border-top:1px solid var(--line)}.nquote:first-of-type{border-top:0}.nquote span{font-size:12px;opacity:.65}.nquote p{margin:2px 0 0;font-style:italic}
+.later.waiting span{color:var(--n)}
+.spop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px;animation:spin .18s ease-out}
+.spcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 20px;width:100%;max-width:360px;text-align:center}
+.spcard h3{margin:6px 0 4px} .spcard .btn{width:100%;margin-top:14px} .spcard .link{display:block;margin:10px auto 0}
+@keyframes spin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}

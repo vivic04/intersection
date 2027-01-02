@@ -158,22 +158,43 @@ function todayView() {
   <section class="dayhero" style="--k:var(--${rest ? "s" : k})">${hero}</section>
   ${lowRun() && m !== 3 ? `<section class="panel"><b>A few low days in a row.</b><p class="small">Who could you call today? If it keeps up, talk to someone you trust or a professional.</p></section>` : ""}
   ${letterReady() ? `<button class="surprise" data-go="letter"><span>💌</span><span><b>Your Sunday letter</b><small>How the week really went</small></span><span class="go">Read</span></button>` : ""}
-  ${wrapStrip()}${replayStrip()}${redoStrip()}${vac ? "" : surpriseStrip() + surpriseDoneRow()}
+  ${vac ? "" : surpriseDoneRow()}
   <section class="laters"><h3>Later today</h3>
     ${ivTodayRow()}
     ${vac || ivActive() ? "" : row("case", "Any time", S.liveCase ? "Log your live round" : "Case of the day", caseDoneToday() && !S.liveCase, S.liveCase ? "10 sec" : caseMode() === "quick" ? "3 min" : "5–8 min")}
     ${isWeekend() && !vac ? row("wcase", "Weekend", "30-minute case, if you like", longDoneThisWeekend(), "30 min") : ""}
     ${vac ? "" : row("take", "Any time", "Give your take", tk, takeCarried() ? "From " + fmtDay(S.takeCur.from) : "1 min")}
     ${vac ? "" : row("midday", "Midday", "Use one move for real", !!(mv && mv.r), "1 min")}
+    ${weekendRows(vac)}
     ${row("night", "Night", "One-tap check-in", !!nt, "10 sec")}</section>
+  ${vac ? "" : surprisePop()}
   ${planStrip()}
   ${change && change.y ? `<p class="small muted">This week's change: ${esc(change.c)}</p>` : ""}
   ${!isStandalone() && ios ? `<div class="install"><b>Install on your iPhone</b><p class="small muted">In Safari, tap Share, then "Add to Home Screen".</p></div>` : ""}`;
 }
+// Weekly extras and a surprise you put off sit in the Later today list as rows, not cards, so nothing stacks.
+function weekendRows(vac) {
+  const when = isWeekend() ? "Weekend" : "This week", n = redoReady() ? redoList().length : 0;
+  return (replayDue() ? `<button class="later" data-replay><span>${when}</span><b>Replay your week</b><em>2 min</em></button>` : "")
+    + (n ? `<button class="later" data-go="redo"><span>${when}</span><b>Misses redo</b><em>${n} · ${Math.max(1, Math.round(n * .5))} min</em></button>` : "")
+    + (!vac && surpriseReady() && S.surpPop === today() ? `<button class="later waiting" data-surprise><span>Waiting</span><b>Surprise situation</b><em>1 min</em></button>` : "");
+}
+// The surprise pops up once, the first time you open the app after its random time. Not now drops it into the list.
+function surprisePop() {
+  if (!surpriseReady() || S.surpPop === today() || wrapAutoDue()) return "";
+  return `<div class="spop" role="dialog" aria-label="Surprise situation"><div class="spcard"><div class="eyebrow">⚡ Surprise</div><h3>Something just came up</h3><p class="small muted">60 seconds, from what you've covered</p>
+    <button class="btn go" data-spgo>Go</button><button class="link" data-splater>Not now</button></div></div>`;
+}
+// The monthly wrap opens by itself once, the first time you open the app in the new month. After that it lives under You.
+const wrapAutoDue = () => { const k = wrapDue(); return !!(k && monthDays(k).length && !(S.wrapsSeen || {})[k]); };
+let wrapAutoTried = false;
 function go(v) { view = v; if (v === "take" && takeDraft && takeDraft.d !== today()) takeDraft = null; // today's take (and a half-done answer) stays put all day
   if (v === "night") nightDraft = null; render(); scrollTo(0, 0); }
 function bindDay() {
   bindPet(); bindRecheck(); bindVacation();
+  if (view === "today" && !wrapAutoTried && wrapAutoDue()) { wrapAutoTried = true; setTimeout(() => openWrap(wrapDue()), 250); }
+  const spg = $("[data-spgo]"); if (spg) spg.onclick = () => { S.surpPop = today(); save(); syncSoon(); startSession("practice", surpriseItem()); };
+  const spl = $("[data-splater]"); if (spl) spl.onclick = () => { S.surpPop = today(); save(); syncSoon(); render(); };
   $$("[data-ivhub]").forEach(b => b.onclick = () => { ivHubU = b.dataset.ivhub; ivPanel = null; go("iv"); });
   $$("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
   $$("[data-mood]").forEach(b => b.onclick = () => { const i = +b.dataset.mood; petSpin++; setDay(today(), { m: dayOf(today()).m === i ? null : i, mAt: Date.now() }); const y = scrollY; render(); scrollTo(0, y); });
